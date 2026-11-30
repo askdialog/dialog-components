@@ -13,7 +13,8 @@ import { DialogInput } from "./DialogInput";
 import { ThemeProvider } from "./ThemeProvider";
 import "./DialogProductBlock.css";
 
-const BLOCK_QUESTIONS_LIMIT = 2;
+// Shown when the route does not say how many questions the organization shows.
+const DEFAULT_SHOWN_COUNT = 2;
 const PANEL_QUESTIONS_LIMIT = 5;
 
 interface DialogProductBlockProps {
@@ -57,8 +58,13 @@ export const DialogProductBlock: FC<DialogProductBlockProps> = ({
     [suggestionData, isFetchingSuggestions],
   );
   // The first questions in the order received: the route draws them at random.
+  // The organization's count, never more than the questions received.
   const blockQuestions = useMemo(
-    () => suggestionData?.questions?.slice(0, BLOCK_QUESTIONS_LIMIT),
+    () =>
+      suggestionData?.questions?.slice(
+        0,
+        suggestionData.shownCount ?? DEFAULT_SHOWN_COUNT,
+      ),
     [suggestionData],
   );
   const inputPlaceholder = useMemo(
