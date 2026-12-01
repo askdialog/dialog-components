@@ -114,6 +114,7 @@ export type {
   SearchAiProductHit,
   SearchArticleHit,
   SearchCollectionHit,
+  SearchDefaultPurchaseOption,
   SearchFacetCounts,
   SearchFacetsRequest,
   SearchFacetsResponse,
@@ -126,6 +127,7 @@ export type {
   SearchQuerySuggestionHit,
   SearchResult,
   SearchSections,
+  SearchSellingPlanCategory,
   SearchSort,
 } from "../types/search";
 export { SEARCH_SORTS } from "../types/search";

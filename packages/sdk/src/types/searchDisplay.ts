@@ -28,5 +28,11 @@ export interface SearchProductHitDisplay extends SearchHitDisplay {
   price: string;
   /** Formatted like `price`; present only when higher than it. */
   compare_at_price?: string;
+  /**
+   * What `price` is or what else the product offers, in the shopper's
+   * language, e.g. "Subscription" or "or 15,00 € by subscription"; absent
+   * without a selling plan to mention.
+   */
+  price_note?: string;
   lines: SearchDisplayLine[];
 }
