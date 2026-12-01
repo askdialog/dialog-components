@@ -211,8 +211,8 @@ export interface SearchProductHit {
   published_at?: string;
   /**
    * The option `_display.price` is the price of, and the one to add to cart.
-   * Absent when the product offers no selling plan or they could not be read:
-   * a one-time purchase.
+   * Absent when the product offers no selling plan, the store does not sell
+   * with them, or they could not be read: add to cart without a plan.
    */
   default_purchase_option?: SearchDefaultPurchaseOption;
   /** The title's parts the query matched; absent on hits without a lexical match. */

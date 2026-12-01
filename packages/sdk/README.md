@@ -319,7 +319,8 @@ const response: SearchResponse = await client.search({
 // plan's GID and `category` one of `'SUBSCRIPTION' | 'PRE_ORDER' |
 // 'TRY_BEFORE_YOU_BUY' | 'OTHER'`, both absent for a one-time purchase;
 // `requires_selling_plan` is true when the product can only be bought with a
-// plan. It is absent for a product without a selling plan, bought one-time as before.
+// plan. It is absent when the product offers no plan, the store does not sell with
+// them, or they could not be read: add to cart without a plan, as before.
 // Collection hits are `SearchCollectionHit`, Algolia's collection record:
 // { objectID, title?, handle?, url?, body_html_safe?, image?, products_count?, ..., _display }
 // Article hits are `SearchArticleHit`, Algolia's article record:
