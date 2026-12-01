@@ -123,6 +123,21 @@ describe("public API types", () => {
     expectTypeOf<
       SearchProductHit["inventory_available"]
     >().toEqualTypeOf<boolean>();
+    expectTypeOf<SearchProductHit["default_purchase_option"]>().toEqualTypeOf<
+      | {
+          selling_plan_id?: string;
+          category?:
+            | "SUBSCRIPTION"
+            | "PRE_ORDER"
+            | "TRY_BEFORE_YOU_BUY"
+            | "OTHER";
+          requires_selling_plan: boolean;
+        }
+      | undefined
+    >();
+    expectTypeOf<SearchProductHit["_display"]["price_note"]>().toEqualTypeOf<
+      string | undefined
+    >();
     expectTypeOf<SearchResult["queryID"]>().toEqualTypeOf<string>();
     expectTypeOf<
       NonNullable<SearchResults["sections"]>["collections"]

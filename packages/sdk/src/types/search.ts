@@ -152,6 +152,25 @@ export interface SearchAiProductHit {
   priceRange?: { min?: SearchAiMoney; max?: SearchAiMoney };
 }
 
+/** Shopify's selling plan categories. */
+export type SearchSellingPlanCategory =
+  | "SUBSCRIPTION"
+  | "PRE_ORDER"
+  | "TRY_BEFORE_YOU_BUY"
+  | "OTHER";
+
+/**
+ * How a product is bought by default. `selling_plan_id` and `category` are
+ * absent for a one-time purchase.
+ */
+export interface SearchDefaultPurchaseOption {
+  /** The selling plan's GID, the one the cart is sent. */
+  selling_plan_id?: string;
+  category?: SearchSellingPlanCategory;
+  /** True when Shopify takes the product only with a selling plan. */
+  requires_selling_plan: boolean;
+}
+
 export interface SearchProductHit {
   /** Variant id, the last segment of the Shopify GID. */
   objectID: string;
@@ -190,6 +209,12 @@ export interface SearchProductHit {
   created_at?: string;
   updated_at?: string;
   published_at?: string;
+  /**
+   * The option `_display.price` is the price of, and the one to add to cart.
+   * Absent when the product offers no selling plan, the store does not sell
+   * with them, or they could not be read: add to cart without a plan.
+   */
+  default_purchase_option?: SearchDefaultPurchaseOption;
   /** The title's parts the query matched; absent on hits without a lexical match. */
   _highlightResult?: SearchHighlightResult;
   /** What to display, computed by the server; the SDK displays nothing from the raw record. */

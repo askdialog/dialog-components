@@ -311,7 +311,16 @@ const response: SearchResponse = await client.search({
 //                        processingTimeMS, query, queryID }
 // A products hit is Algolia's Shopify record (`SearchProductHit`), plus `url`
 // and `currency`: { objectID (variant id), id (product id), title?, handle?,
-// url?, image?, variants_min_price?, price?, compare_at_price?, ..., _display }
+// url?, image?, variants_min_price?, price?, compare_at_price?, ...,
+// default_purchase_option?, _display }
+// `default_purchase_option` (`SearchDefaultPurchaseOption`) is the option the
+// display price is for and the one to add to cart: `{ selling_plan_id?,
+// category?, requires_selling_plan }`, `selling_plan_id` being the selling
+// plan's GID and `category` one of `'SUBSCRIPTION' | 'PRE_ORDER' |
+// 'TRY_BEFORE_YOU_BUY' | 'OTHER'`, both absent for a one-time purchase;
+// `requires_selling_plan` is true when the product can only be bought with a
+// plan. It is absent when the product offers no plan, the store does not sell with
+// them, or they could not be read: add to cart without a plan, as before.
 // Collection hits are `SearchCollectionHit`, Algolia's collection record:
 // { objectID, title?, handle?, url?, body_html_safe?, image?, products_count?, ..., _display }
 // Article hits are `SearchArticleHit`, Algolia's article record:
@@ -322,7 +331,8 @@ const response: SearchResponse = await client.search({
 // Every hit carries `_display` (`SearchHitDisplay`), what to display computed by
 // the server: `{ image?, title, url }`, `image` being `{ url, shape }` with
 // `shape` one of `'theme' | 'square' | 'rounded' | 'round'`; a product's (`SearchProductHitDisplay`)
-// adds `price`, `compare_at_price?` (formatted in the market currency) and
+// adds `price`, `compare_at_price?` (formatted in the market currency),
+// `price_note?` (e.g. "Subscription" or "or 15,00 € by subscription") and
 // `lines` (`{ position: 'above_title' | 'below_title', text }[]`). `url` is
 // absolute, or relative to the storefront's locale root, e.g. `products/creme-lift`.
 // The SDK and its components display what `_display` says only.
@@ -598,12 +608,16 @@ const client = new Dialog({
             productId,
             quantity,
             variantId,
-            currency
+            currency,
+            sellingPlanId
         }: {
             productId: string;
             quantity: number;
             currency?: string;
             variantId?: string;
+            // Selling plan (subscription or pre-order) the shopper chose;
+            // absent for a one-time purchase.
+            sellingPlanId?: string;
         }): Promise<void> => {
             // Call your api to trigger addToCart
             const response = await fetch('....');
