@@ -34,6 +34,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value !== "";
 
+// The params as they are now: a held event must not follow later changes to a cart array.
+const snapshot = (params: unknown): Record<string, unknown> =>
+  isRecord(params)
+    ? (JSON.parse(JSON.stringify(params)) as Record<string, unknown>)
+    : {};
+
 const isSource = (value: unknown): value is StorefrontSource =>
   (STOREFRONT_SOURCES as readonly unknown[]).includes(value);
 
@@ -84,7 +90,7 @@ export const track = (
     // Built now, so a held event keeps the page it happened on.
     const event = createStorefrontEvent({
       name: value,
-      properties: isRecord(params) ? params : {},
+      properties: snapshot(params),
       page: currentPage(),
       context: currentContext(),
     });

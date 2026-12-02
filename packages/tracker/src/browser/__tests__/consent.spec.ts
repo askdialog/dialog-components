@@ -46,6 +46,20 @@ describe("consent", () => {
     });
   });
 
+  it("sends a held event with its params as they were when tracked", async () => {
+    page.tracker.init({ apiKey: "key" });
+    const items = [{ item_id: "sku-1" }];
+    page.tracker.track("view_cart", { items });
+
+    items.push({ item_id: "sku-2" });
+    page.tracker.consent(true);
+    await settle();
+
+    expect(page.sentEvents()[0]?.data.properties).toEqual({
+      items: [{ item_id: "sku-1" }],
+    });
+  });
+
   it("holds the events tracked before init", async () => {
     page.tracker.consent(true);
     page.tracker.track("view_item", {});
