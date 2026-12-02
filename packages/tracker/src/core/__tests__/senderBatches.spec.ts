@@ -90,6 +90,19 @@ describe("sendStorefrontEvent on a page", () => {
     );
   });
 
+  it("sends an event larger than the limit without keepalive", async () => {
+    void sendStorefrontEvent(
+      COLLECTOR_URL,
+      event({ text: "x".repeat(70_000) }),
+    );
+    hidePage();
+
+    expect(fetch).toHaveBeenCalledWith(
+      COLLECTOR_URL,
+      expect.objectContaining({ keepalive: false }),
+    );
+  });
+
   it.each([0, 429, 503])(
     "tries 3 more times on status %i, then gives up",
     async (status) => {

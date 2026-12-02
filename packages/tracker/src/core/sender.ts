@@ -23,11 +23,16 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let queuedEvents = 0;
 
 // Page hidden: keepalive whatever the budget, since the page may not live to send it otherwise.
+// A batch over the limit (one event larger than it) never: the browser would refuse it outright.
+const keepaliveBytes = (batch: Batch, pageHidden: boolean): number => {
+  const withinBudget =
+    pageHidden || pendingKeepaliveBytes + batch.bytes <= MAX_KEEPALIVE_BYTES;
+
+  return withinBudget && batch.bytes <= MAX_KEEPALIVE_BYTES ? batch.bytes : 0;
+};
+
 const post = async (batch: Batch, pageHidden: boolean): Promise<number> => {
-  const reserved =
-    pageHidden || pendingKeepaliveBytes + batch.bytes <= MAX_KEEPALIVE_BYTES
-      ? batch.bytes
-      : 0;
+  const reserved = keepaliveBytes(batch, pageHidden);
   pendingKeepaliveBytes += reserved;
   const body = `[${batch.events.join(",")}]`;
   const headers = { "Content-Type": "application/json" };
