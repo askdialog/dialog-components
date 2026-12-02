@@ -11,6 +11,24 @@ const markPrimaryWindow = (): void => {
   sessionStorage.setItem(PRIMARY_WINDOW_STORAGE_KEY, "1");
 };
 
+let watchingPage = false;
+
+// Once per page; a page restored from the back-forward cache after a withdrawal stores nothing.
+const watchPage = (): void => {
+  if (watchingPage) {
+    return;
+  }
+  watchingPage = true;
+  addEventListener("pagehide", () => {
+    sessionStorage.removeItem(PRIMARY_WINDOW_STORAGE_KEY);
+  });
+  addEventListener("pageshow", (event) => {
+    if (event.persisted && sharedWindow().__dialogWindowId !== undefined) {
+      markPrimaryWindow();
+    }
+  });
+};
+
 // The flag leaves with the page, so a reload or the next page keeps the id. Found when a page
 // first resolves the id, it was copied by a duplicated tab, which takes a new one.
 const resolveWindowId = (): string => {
@@ -20,14 +38,7 @@ const resolveWindowId = (): string => {
   const id = stored !== null && !duplicated ? stored : uuidv7();
   sessionStorage.setItem(WINDOW_ID_STORAGE_KEY, id);
   markPrimaryWindow();
-  addEventListener("pagehide", () => {
-    sessionStorage.removeItem(PRIMARY_WINDOW_STORAGE_KEY);
-  });
-  addEventListener("pageshow", (event) => {
-    if (event.persisted) {
-      markPrimaryWindow();
-    }
-  });
+  watchPage();
 
   return id;
 };
