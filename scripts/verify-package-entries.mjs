@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-const PACKAGES = ['packages/sdk', 'packages/react', 'packages/vue'];
+const PACKAGES = ['packages/tracker', 'packages/sdk', 'packages/react', 'packages/vue'];
 // The pull request job builds only the affected packages; before publishing, all must be built.
 const ALLOW_UNBUILT = process.argv.includes('--allow-unbuilt');
 

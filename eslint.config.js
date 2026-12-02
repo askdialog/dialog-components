@@ -52,6 +52,10 @@ export default [
               sourceTag: 'scope:sdk',
               onlyDependOnLibsWithTags: ['scope:sdk'],
             },
+            {
+              sourceTag: 'scope:tracker',
+              onlyDependOnLibsWithTags: ['scope:tracker'],
+            },
           ],
         },
       ],
