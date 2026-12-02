@@ -1,20 +1,15 @@
 import { uuidv7 } from "uuidv7";
 
+import type { StorefrontEventName } from "./eventNames.js";
+
 export const STOREFRONT_EVENT_TYPE_PREFIX = "com.dialog.storefront.";
 
-// The GA4 commerce events, the page view the tracker sends itself, and Dialog's own events.
-export type StorefrontEventName =
-  | "page_view"
-  | "view_item_list"
-  | "view_item"
-  | "add_to_cart"
-  | "remove_from_cart"
-  | "view_cart"
-  | "begin_checkout"
-  | "add_shipping_info"
-  | "add_payment_info"
-  | "purchase"
-  | `dialog_${string}`;
+// The Shopify pixel reads the window id under this key; only the browser tracker creates it.
+export const WINDOW_ID_STORAGE_KEY = "_dialog_window_id";
+
+export const STOREFRONT_SOURCES = ["gtm", "sdk", "widget", "pixel"] as const;
+
+export type StorefrontSource = (typeof STOREFRONT_SOURCES)[number];
 
 export interface StorefrontPage {
   page_location: string;
@@ -47,8 +42,7 @@ export type StorefrontEventContext = StorefrontPage & {
 export interface StorefrontEvent {
   specversion: "1.0";
   id: string;
-  // The producer that sent the event: `pixel`, `gtm`.
-  source: string;
+  source: StorefrontSource;
   type: `${typeof STOREFRONT_EVENT_TYPE_PREFIX}${string}`;
   // ISO 8601.
   time: string;
@@ -126,7 +120,7 @@ export const createStorefrontEvent = ({
 
 export const attributeStorefrontEvent = (
   event: UnattributedStorefrontEvent,
-  source: string,
+  source: StorefrontSource,
   attribution: StorefrontAttribution,
 ): StorefrontEvent => ({
   ...event,
