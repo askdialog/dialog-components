@@ -27,15 +27,20 @@ const getDialogLayer = (): unknown[] => {
   return layer;
 };
 
-/** Push one Dialog event onto `window.dialogLayer`, for the widget to send. */
-export const trackDialogEvent = <
-  Name extends DialogEventName | LegacyDialogEventName,
->(
-  event: Name,
+// One tuple per event, so a name typed as a union still needs the properties of the event it sends.
+type DialogEventArguments =
+  | {
+      [Name in DialogEventName]: [
+        event: Name,
+        properties: DialogEventProperties[Name],
+      ];
+    }[DialogEventName]
   // The legacy events were never typed: their callers pass any object.
-  properties: Name extends DialogEventName
-    ? DialogEventProperties[Name]
-    : object,
+  | [event: LegacyDialogEventName, properties: object];
+
+/** Push one Dialog event onto `window.dialogLayer`, for the widget to send. */
+export const trackDialogEvent = (
+  ...[event, properties]: DialogEventArguments
 ): void => {
   getDialogLayer().push({ ...properties, event });
 };

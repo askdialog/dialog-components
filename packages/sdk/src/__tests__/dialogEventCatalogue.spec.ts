@@ -16,7 +16,10 @@ const flowStep = {
   step_number: 1,
 } as const;
 
-export const catalogueContract = (legacyProperties: object): void => {
+export const catalogueContract = (
+  legacyProperties: object,
+  handoffEnd: "dialog_handoff_complete" | "dialog_handoff_fail",
+): void => {
   trackDialogEvent("dialog_component_view", location);
   trackDialogEvent("dialog_component_open", {
     ...location,
@@ -69,11 +72,8 @@ export const catalogueContract = (legacyProperties: object): void => {
   });
 
   // An unknown property.
-  trackDialogEvent("dialog_flow_step_view", {
-    ...flowStep,
-    // @ts-expect-error message_id belongs to step_complete only
-    message_id: "m",
-  });
+  // @ts-expect-error message_id belongs to step_complete only
+  trackDialogEvent("dialog_flow_step_view", { ...flowStep, message_id: "m" });
   // @ts-expect-error a cross-sell has no list identifier
   trackDialogEvent("dialog_product_list_view", {
     ...location,
@@ -88,11 +88,8 @@ export const catalogueContract = (legacyProperties: object): void => {
     input_method: "typed",
     product_question_id: "pq",
   });
-  trackDialogEvent("dialog_component_view", {
-    ...location,
-    // @ts-expect-error the widget adds the locale
-    locale: "fr-FR",
-  });
+  // @ts-expect-error the widget adds the locale
+  trackDialogEvent("dialog_component_view", { ...location, locale: "fr-FR" });
   trackDialogEvent("dialog_component_view", {
     ...location,
     // @ts-expect-error the widget adds the country
@@ -107,11 +104,19 @@ export const catalogueContract = (legacyProperties: object): void => {
   // A value outside its list.
   // @ts-expect-error not a feature
   trackDialogEvent("dialog_component_view", { ...location, feature: "pdp" });
+  // @ts-expect-error not an input method
   trackDialogEvent("dialog_message_submit", {
     ...location,
     message_id: "m",
-    // @ts-expect-error not an input method
     input_method: "answer_option",
+  });
+
+  // @ts-expect-error a name that may be a failure needs fail_reason
+  trackDialogEvent(handoffEnd, {
+    ...location,
+    handoff_type: "support",
+    provider: "gorgias",
+    message_id: "m",
   });
 
   // @ts-expect-error not a catalogue name
