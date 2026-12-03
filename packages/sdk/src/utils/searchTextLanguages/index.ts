@@ -1,4 +1,6 @@
 import { ar } from "./ar";
+import { cs } from "./cs";
+import { da } from "./da";
 import { de } from "./de";
 import { en } from "./en";
 import { es } from "./es";
@@ -14,6 +16,8 @@ import type { TextsFactory } from "./types";
 /** Search texts by ISO 639-1 language, the widget's languages. */
 export const SEARCH_TEXT_LANGUAGES: Record<string, TextsFactory> = {
   ar,
+  cs,
+  da,
   de,
   en,
   es,
