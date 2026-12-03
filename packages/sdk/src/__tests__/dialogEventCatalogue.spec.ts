@@ -2,121 +2,120 @@
 // `tsc` (test-type) and never run; the runtime test only anchors the file.
 import { describe, expect, it } from "vitest";
 import {
+  Component,
+  COMPONENT_OPEN,
+  COMPONENT_VIEW,
+  FailReason,
+  Feature,
+  FLOW_STEP_COMPLETE,
+  FLOW_STEP_VIEW,
+  HANDOFF_COMPLETE,
+  HANDOFF_FAIL,
+  HandoffType,
+  InputMethod,
+  LinkType,
+  ListType,
+  MESSAGE_SUBMIT,
+  PRODUCT_CLICK,
+  PRODUCT_LIST_VIEW,
   PRODUCT_QUESTION_CLICKED,
   PRODUCT_QUESTION_VIEWED,
+  StepType,
   trackDialogEvent,
 } from "../events";
 
-const location = { feature: "assistant", component: "modal" } as const;
+const location = { feature: Feature.Assistant, component: Component.Modal };
 const flowStep = {
   ...location,
   flow_id: "flow",
   flow_run_id: "run",
-  step_type: "photo",
+  step_type: StepType.Photo,
   step_number: 1,
-} as const;
+};
+const handoff = {
+  ...location,
+  handoff_type: HandoffType.Support,
+  provider: "gorgias",
+  message_id: "m",
+};
 
 export const catalogueContract = (
   legacyProperties: object,
-  handoffEnd: "dialog_handoff_complete" | "dialog_handoff_fail",
+  handoffEnd: typeof HANDOFF_COMPLETE | typeof HANDOFF_FAIL,
 ): void => {
-  trackDialogEvent("dialog_component_view", location);
-  trackDialogEvent("dialog_component_open", {
+  trackDialogEvent(COMPONENT_VIEW, location);
+  trackDialogEvent(COMPONENT_OPEN, {
     ...location,
-    link_type: "ask",
+    link_type: LinkType.Ask,
     link_content: "Which size?",
   });
-  trackDialogEvent("dialog_message_submit", {
+  trackDialogEvent(MESSAGE_SUBMIT, {
     ...location,
     message_id: "m",
-    input_method: "product_question",
+    input_method: InputMethod.ProductQuestion,
     product_question_id: null,
   });
-  trackDialogEvent("dialog_product_list_view", {
+  trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: "search_results",
+    list_type: ListType.SearchResults,
     query_id: "q",
     items: [],
   });
-  trackDialogEvent("dialog_product_click", {
-    ...location,
-    items: [{ item_id: "p" }],
+  trackDialogEvent(PRODUCT_CLICK, { ...location, items: [{ item_id: "p" }] });
+  trackDialogEvent(FLOW_STEP_COMPLETE, { ...flowStep, message_id: "m" });
+  trackDialogEvent(HANDOFF_FAIL, {
+    ...handoff,
+    fail_reason: FailReason.ChatNotOpened,
   });
-  trackDialogEvent("dialog_flow_step_complete", {
-    ...flowStep,
-    message_id: "m",
-  });
-  trackDialogEvent("dialog_handoff_fail", {
-    ...location,
-    handoff_type: "support",
-    provider: "gorgias",
-    message_id: "m",
-    fail_reason: "chat_not_opened",
-  });
+  // A raw value of a list is accepted too: the widget translates old SDKs.
+  trackDialogEvent(COMPONENT_VIEW, { feature: "search", component: "ai_bar" });
 
   // A missing property.
   // @ts-expect-error component is required
-  trackDialogEvent("dialog_component_view", { feature: "search" });
+  trackDialogEvent(COMPONENT_VIEW, { feature: Feature.Search });
   // @ts-expect-error fail_reason is required on a failure
-  trackDialogEvent("dialog_handoff_fail", {
-    ...location,
-    handoff_type: "support",
-    provider: "gorgias",
-    message_id: "m",
-  });
+  trackDialogEvent(HANDOFF_FAIL, handoff);
   // @ts-expect-error a recommendation names its message
-  trackDialogEvent("dialog_product_list_view", {
+  trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: "recommendation",
+    list_type: ListType.Recommendation,
     items: [],
   });
+  // @ts-expect-error a name that may be a failure needs fail_reason
+  trackDialogEvent(handoffEnd, handoff);
 
   // An unknown property.
   // @ts-expect-error message_id belongs to step_complete only
-  trackDialogEvent("dialog_flow_step_view", { ...flowStep, message_id: "m" });
+  trackDialogEvent(FLOW_STEP_VIEW, { ...flowStep, message_id: "m" });
   // @ts-expect-error a cross-sell has no list identifier
-  trackDialogEvent("dialog_product_list_view", {
+  trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: "cross_sell",
+    list_type: ListType.CrossSell,
     message_id: "m",
     items: [],
   });
   // @ts-expect-error only a product question names one
-  trackDialogEvent("dialog_message_submit", {
+  trackDialogEvent(MESSAGE_SUBMIT, {
     ...location,
     message_id: "m",
-    input_method: "typed",
+    input_method: InputMethod.Typed,
     product_question_id: "pq",
   });
   // @ts-expect-error the widget adds the locale
-  trackDialogEvent("dialog_component_view", { ...location, locale: "fr-FR" });
-  trackDialogEvent("dialog_component_view", {
-    ...location,
-    // @ts-expect-error the widget adds the country
-    country_code: "FR",
-  });
-  trackDialogEvent("dialog_component_view", {
-    ...location,
-    // @ts-expect-error the widget adds the page's product
-    page_product_id: "p",
-  });
+  trackDialogEvent(COMPONENT_VIEW, { ...location, locale: "fr-FR" });
+  // @ts-expect-error the widget adds the country
+  trackDialogEvent(COMPONENT_VIEW, { ...location, country_code: "FR" });
+  // @ts-expect-error the widget adds the page's product
+  trackDialogEvent(COMPONENT_VIEW, { ...location, page_product_id: "p" });
 
   // A value outside its list.
   // @ts-expect-error not a feature
-  trackDialogEvent("dialog_component_view", { ...location, feature: "pdp" });
+  trackDialogEvent(COMPONENT_VIEW, { ...location, feature: "pdp" });
   // @ts-expect-error not an input method
-  trackDialogEvent("dialog_message_submit", {
+  trackDialogEvent(MESSAGE_SUBMIT, {
     ...location,
     message_id: "m",
     input_method: "answer_option",
-  });
-
-  // @ts-expect-error a name that may be a failure needs fail_reason
-  trackDialogEvent(handoffEnd, {
-    ...location,
-    handoff_type: "support",
-    provider: "gorgias",
-    message_id: "m",
   });
 
   // @ts-expect-error not a catalogue name

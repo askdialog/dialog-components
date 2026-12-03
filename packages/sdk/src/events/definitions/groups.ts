@@ -1,4 +1,5 @@
-import type { DialogEventValue } from "./values";
+// Property groups shared by several events.
+import type { HandoffType, ListType, StepType } from "./values";
 
 /** A flow run. `flow_run_id` is the server's `qualification_id`. */
 export interface FlowProperties {
@@ -7,9 +8,18 @@ export interface FlowProperties {
 }
 
 export interface FlowStepProperties extends FlowProperties {
-  step_type: DialogEventValue<"step_type">;
+  step_type: StepType;
   /** 1-based. */
   step_number: number;
+}
+
+export interface ProductQuestionProperties {
+  /** Null for a question generated on the fly. */
+  product_question_id: string | null;
+  /** 1-based, in the component. */
+  position: number;
+  /** The draw of questions, the server's `recommendation_id`; null when none. */
+  question_list_id: string | null;
 }
 
 /** A product, with GA4's item names. */
@@ -23,12 +33,20 @@ export interface DialogEventItem {
 /** The list a product comes from, by the server identifier of what produced it. */
 export type ProductListProperties = { flow_id?: string } & (
   | {
-      list_type: "recommendation" | "comparison";
+      list_type: typeof ListType.Recommendation | typeof ListType.Comparison;
       message_id: string;
       query_id?: never;
     }
-  | { list_type: "search_results"; query_id: string; message_id?: never }
-  | { list_type: "cross_sell"; message_id?: never; query_id?: never }
+  | {
+      list_type: typeof ListType.SearchResults;
+      query_id: string;
+      message_id?: never;
+    }
+  | {
+      list_type: typeof ListType.CrossSell;
+      message_id?: never;
+      query_id?: never;
+    }
 );
 
 /** A product outside any list. */
@@ -40,7 +58,7 @@ export interface NoProductListProperties {
 }
 
 export interface HandoffProperties {
-  handoff_type: DialogEventValue<"handoff_type">;
+  handoff_type: HandoffType;
   /** The helpdesk, e.g. `gorgias`, `zendesk`. */
   provider: string;
   /** The assistant message that offered the handoff. */

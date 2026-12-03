@@ -1,29 +1,73 @@
-/** The closed value lists of Dialog's event properties, keyed by property. */
-export const DIALOG_EVENT_VALUES = {
-  feature: ["assistant", "guided_flow", "search"],
-  /** The bookmark belongs to `modal`, the "other pages input" block to `product_block`. */
-  component: ["product_block", "ai_bar", "search_bar", "search_page", "modal"],
-  link_type: ["ask", "flow"],
-  input_method: [
-    "typed",
-    "voice",
-    "product_question",
-    "suggested_question",
-    "choice",
-  ],
-  attachment_type: ["photo"],
-  list_type: ["recommendation", "comparison", "cross_sell", "search_results"],
-  step_type: ["photo", "question", "email"],
-  handoff_type: ["support", "sales", "appointment"],
-  fail_reason: ["helpdesk_missing", "chat_not_opened"],
+// The closed value lists of Dialog's event properties: one constant per list,
+// and a type of the same name for its values.
+
+export const Feature = {
+  Assistant: "assistant",
+  GuidedFlow: "guided_flow",
+  Search: "search",
 } as const;
+export type Feature = (typeof Feature)[keyof typeof Feature];
 
-export type DialogEventValue<
-  Property extends keyof typeof DIALOG_EVENT_VALUES,
-> = (typeof DIALOG_EVENT_VALUES)[Property][number];
+/** The bookmark belongs to `Modal`, the "other pages input" block to `ProductBlock`. */
+export const Component = {
+  ProductBlock: "product_block",
+  AiBar: "ai_bar",
+  SearchBar: "search_bar",
+  SearchPage: "search_page",
+  Modal: "modal",
+} as const;
+export type Component = (typeof Component)[keyof typeof Component];
 
-/** Where in Dialog the event happened, set by the emitter on every event. */
+export const LinkType = { Ask: "ask", Flow: "flow" } as const;
+export type LinkType = (typeof LinkType)[keyof typeof LinkType];
+
+export const InputMethod = {
+  Typed: "typed",
+  Voice: "voice",
+  ProductQuestion: "product_question",
+  /** A Dialog `ask` link, the "more recommendations" button. */
+  SuggestedQuestion: "suggested_question",
+  /** An option picked among the proposed ones. */
+  Choice: "choice",
+} as const;
+export type InputMethod = (typeof InputMethod)[keyof typeof InputMethod];
+
+export const AttachmentType = { Photo: "photo" } as const;
+export type AttachmentType =
+  (typeof AttachmentType)[keyof typeof AttachmentType];
+
+export const ListType = {
+  Recommendation: "recommendation",
+  Comparison: "comparison",
+  CrossSell: "cross_sell",
+  SearchResults: "search_results",
+} as const;
+export type ListType = (typeof ListType)[keyof typeof ListType];
+
+export const StepType = {
+  Photo: "photo",
+  Question: "question",
+  Email: "email",
+} as const;
+export type StepType = (typeof StepType)[keyof typeof StepType];
+
+export const HandoffType = {
+  Support: "support",
+  Sales: "sales",
+  Appointment: "appointment",
+} as const;
+export type HandoffType = (typeof HandoffType)[keyof typeof HandoffType];
+
+export const FailReason = {
+  /** The helpdesk's chat never loaded. */
+  HelpdeskMissing: "helpdesk_missing",
+  /** The shopper clicked, the chat did not open. */
+  ChatNotOpened: "chat_not_opened",
+} as const;
+export type FailReason = (typeof FailReason)[keyof typeof FailReason];
+
+/** Where in Dialog the event happened, passed by the emitter on every event. */
 export interface DialogEventLocation {
-  feature: DialogEventValue<"feature">;
-  component: DialogEventValue<"component">;
+  feature: Feature;
+  component: Component;
 }

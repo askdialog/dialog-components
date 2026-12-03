@@ -1,3 +1,5 @@
+// LEGACY: do not use in new code, send PRODUCT_QUESTION_CLICK instead.
+// Today's PostHog event, kept for the blocks and the SDK versions that still send it.
 /** @deprecated Use `dialog_product_question_click`. */
 export const PRODUCT_QUESTION_CLICKED = "dialog_product_question_clicked";
 

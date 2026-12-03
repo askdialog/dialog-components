@@ -1,3 +1,5 @@
+// LEGACY: do not use in new code, send PRODUCT_QUESTION_VIEW instead.
+// Today's PostHog event, kept for the blocks and the SDK versions that still send it.
 /** @deprecated Use `dialog_product_question_view`. */
 export const PRODUCT_QUESTION_VIEWED = "dialog_product_question_viewed";
 
