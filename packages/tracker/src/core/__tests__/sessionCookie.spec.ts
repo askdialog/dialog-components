@@ -7,6 +7,7 @@ import {
   DIALOG_SESSION_ID_COOKIE,
   getOrCreateDialogSessionId,
 } from "../sessionCookie.js";
+import { slowWritingCookieJar } from "./memoryCookieJar.js";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -97,6 +98,17 @@ describe("getOrCreateDialogSessionId", () => {
     });
 
     expect(id).toBe(otherTabId);
+  });
+
+  it("gives overlapping calls the session it stores", async () => {
+    const jar = slowWritingCookieJar();
+
+    const first = sendEvent(jar);
+    await vi.advanceTimersByTimeAsync(2);
+    const second = sendEvent(jar);
+    await vi.runAllTimersAsync();
+
+    expect(await first).toBe(await second);
   });
 
   it("replaces a value that is not a session", async () => {

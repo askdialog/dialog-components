@@ -55,3 +55,25 @@ export const deleteCookie = async (
     await jar.set(buildCookie(`${name}=`, 0, domain, location));
   }
 };
+
+type CookieIdGetter = (
+  jar: CookieJar,
+  location: PageLocation,
+) => Promise<string | undefined>;
+
+// Overlapping calls on one jar share one run: run apart, each would read no cookie, and the id
+// one of them returns could be overwritten by the other's.
+export const sharedPerJar = (getId: CookieIdGetter): CookieIdGetter => {
+  const running = new WeakMap<CookieJar, Promise<string | undefined>>();
+
+  return async (jar, location) => {
+    const current = running.get(jar);
+    if (current !== undefined) {
+      return current;
+    }
+    const started = getId(jar, location).finally(() => running.delete(jar));
+    running.set(jar, started);
+
+    return started;
+  };
+};
