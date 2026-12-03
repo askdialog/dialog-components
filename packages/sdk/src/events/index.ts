@@ -83,16 +83,16 @@ export {
   type ProductQuestionProperties,
 } from "./definitions/groups";
 export {
-  AttachmentType,
-  Component,
+  DialogAttachmentType,
+  DialogComponent,
   type DialogEventLocation,
-  FailReason,
-  Feature,
-  HandoffType,
-  InputMethod,
-  LinkType,
-  ListType,
-  StepType,
+  DialogFailReason,
+  DialogFeature,
+  DialogHandoffType,
+  DialogInputMethod,
+  DialogLinkType,
+  DialogListType,
+  DialogStepType,
 } from "./definitions/values";
 export {
   PRODUCT_QUESTION_CLICKED,

@@ -2,39 +2,42 @@
 // `tsc` (test-type) and never run; the runtime test only anchors the file.
 import { describe, expect, it } from "vitest";
 import {
-  Component,
   COMPONENT_OPEN,
   COMPONENT_VIEW,
-  FailReason,
-  Feature,
+  DialogComponent,
+  DialogFailReason,
+  DialogFeature,
+  DialogHandoffType,
+  DialogInputMethod,
+  DialogLinkType,
+  DialogListType,
+  DialogStepType,
   FLOW_STEP_COMPLETE,
   FLOW_STEP_VIEW,
   HANDOFF_COMPLETE,
   HANDOFF_FAIL,
-  HandoffType,
-  InputMethod,
-  LinkType,
-  ListType,
   MESSAGE_SUBMIT,
   PRODUCT_CLICK,
   PRODUCT_LIST_VIEW,
   PRODUCT_QUESTION_CLICKED,
   PRODUCT_QUESTION_VIEWED,
-  StepType,
   trackDialogEvent,
 } from "../events";
 
-const location = { feature: Feature.Assistant, component: Component.Modal };
+const location = {
+  feature: DialogFeature.Assistant,
+  component: DialogComponent.Modal,
+};
 const flowStep = {
   ...location,
   flow_id: "flow",
   flow_run_id: "run",
-  step_type: StepType.Photo,
+  step_type: DialogStepType.Photo,
   step_number: 1,
 };
 const handoff = {
   ...location,
-  handoff_type: HandoffType.Support,
+  handoff_type: DialogHandoffType.Support,
   provider: "gorgias",
   message_id: "m",
 };
@@ -46,18 +49,18 @@ export const catalogueContract = (
   trackDialogEvent(COMPONENT_VIEW, location);
   trackDialogEvent(COMPONENT_OPEN, {
     ...location,
-    link_type: LinkType.Ask,
+    link_type: DialogLinkType.Ask,
     link_content: "Which size?",
   });
   trackDialogEvent(MESSAGE_SUBMIT, {
     ...location,
     message_id: "m",
-    input_method: InputMethod.ProductQuestion,
+    input_method: DialogInputMethod.ProductQuestion,
     product_question_id: null,
   });
   trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: ListType.SearchResults,
+    list_type: DialogListType.SearchResults,
     query_id: "q",
     items: [],
   });
@@ -65,20 +68,20 @@ export const catalogueContract = (
   trackDialogEvent(FLOW_STEP_COMPLETE, { ...flowStep, message_id: "m" });
   trackDialogEvent(HANDOFF_FAIL, {
     ...handoff,
-    fail_reason: FailReason.ChatNotOpened,
+    fail_reason: DialogFailReason.ChatNotOpened,
   });
   // A raw value of a list is accepted too: the widget translates old SDKs.
   trackDialogEvent(COMPONENT_VIEW, { feature: "search", component: "ai_bar" });
 
   // A missing property.
   // @ts-expect-error component is required
-  trackDialogEvent(COMPONENT_VIEW, { feature: Feature.Search });
+  trackDialogEvent(COMPONENT_VIEW, { feature: DialogFeature.Search });
   // @ts-expect-error fail_reason is required on a failure
   trackDialogEvent(HANDOFF_FAIL, handoff);
   // @ts-expect-error a recommendation names its message
   trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: ListType.Recommendation,
+    list_type: DialogListType.Recommendation,
     items: [],
   });
   // @ts-expect-error a name that may be a failure needs fail_reason
@@ -90,7 +93,7 @@ export const catalogueContract = (
   // @ts-expect-error a cross-sell has no list identifier
   trackDialogEvent(PRODUCT_LIST_VIEW, {
     ...location,
-    list_type: ListType.CrossSell,
+    list_type: DialogListType.CrossSell,
     message_id: "m",
     items: [],
   });
@@ -98,7 +101,7 @@ export const catalogueContract = (
   trackDialogEvent(MESSAGE_SUBMIT, {
     ...location,
     message_id: "m",
-    input_method: InputMethod.Typed,
+    input_method: DialogInputMethod.Typed,
     product_question_id: "pq",
   });
   // @ts-expect-error the widget adds the locale

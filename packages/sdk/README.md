@@ -732,23 +732,23 @@ The search controller tracks its result views with it.
 
 `@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing or unknown property, or a value outside its list, does not compile. It pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser.
 
-The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them. Each value list is a constant with a type of the same name (`Feature.GuidedFlow`, of type `Feature`).
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them. Each value list is a constant with a type of the same name (`DialogFeature.GuidedFlow`, of type `DialogFeature`).
 
 ```ts
 import {
-    Component,
-    Feature,
+    DialogComponent,
+    DialogFeature,
     FLOW_STEP_VIEW,
-    StepType,
+    DialogStepType,
     trackDialogEvent,
 } from '@askdialog/dialog-sdk/events';
 
 trackDialogEvent(FLOW_STEP_VIEW, {
-    feature: Feature.GuidedFlow,
-    component: Component.Modal,
+    feature: DialogFeature.GuidedFlow,
+    component: DialogComponent.Modal,
     flow_id: flow.id,
     flow_run_id: qualificationId, // the server's qualification_id
-    step_type: StepType.Photo,
+    step_type: DialogStepType.Photo,
     step_number: 2,               // 1-based
 });
 ```
@@ -768,7 +768,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 
 ¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
 
-Value lists: `Feature`, `Component`, `LinkType`, `InputMethod`, `AttachmentType`, `ListType`, `StepType`, `HandoffType`, `FailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
+Value lists: `DialogFeature`, `DialogComponent`, `DialogLinkType`, `DialogInputMethod`, `DialogAttachmentType`, `DialogListType`, `DialogStepType`, `DialogHandoffType`, `DialogFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
 
 **Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties.
 
