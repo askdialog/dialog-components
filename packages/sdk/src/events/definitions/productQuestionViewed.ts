@@ -1,6 +1,10 @@
+/** @deprecated Use `dialog_product_question_view`. */
 export const PRODUCT_QUESTION_VIEWED = "dialog_product_question_viewed";
 
-/** A product question at least 50 % visible for 1 continuous second, once per page display. */
+/**
+ * A product question at least 50 % visible for 1 continuous second, once per page display.
+ * @deprecated Use `dialog_product_question_view`.
+ */
 export interface ProductQuestionViewedProperties {
   /** Null while the organization is on the legacy reader. */
   product_question_id: string | null;

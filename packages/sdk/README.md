@@ -730,29 +730,40 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares each of Dialog's own storefront events once, with its name constant and its properties type, and loads nothing else. `trackDialogEvent(event, properties)` is the one call for every event: it pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser: pass the values as you have them, null when there is none.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. `DialogEventProperties` maps each event name to the properties its emitter passes; `trackDialogEvent(event, properties)` is the one call for every event and type-checks them: a missing or unknown property, or a value outside its list, does not compile. It pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser.
+
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them.
 
 ```ts
-import {
-    PRODUCT_QUESTION_CLICKED,
-    trackDialogEvent,
-} from '@askdialog/dialog-sdk/events';
+import { trackDialogEvent } from '@askdialog/dialog-sdk/events';
 
-trackDialogEvent(PRODUCT_QUESTION_CLICKED, {
-    product_question_id: question.id ?? null, // {string | null}
-    product_id: '9403924119882',              // the store's product id, the GA4 item_id
-    locale: 'en-US',
-    position: 1,                              // 1-based, in the surface
-    entry_point: 'pdp_block',
-    surface: 'product_block',
-    recommendation_id: suggestion.recommendationId ?? null,
+trackDialogEvent('dialog_product_question_click', {
+    feature: 'assistant',
+    component: 'product_block',
+    product_question_id: question.id ?? null, // null for a question generated on the fly
+    position: 1,                              // 1-based, in the component
+    question_list_id: recommendationId ?? null, // the server's recommendation_id
 });
 ```
 
-| Event | Name constant | Properties type | Sent when |
-|---|---|---|---|
-| `dialog_product_question_viewed` | `PRODUCT_QUESTION_VIEWED` | `ProductQuestionViewedProperties` | a product question is at least 50 % visible for 1 continuous second, once per page display |
-| `dialog_product_question_clicked` | `PRODUCT_QUESTION_CLICKED` | `ProductQuestionClickedProperties` | the shopper activates a product question |
+| Family | Event | Own properties |
+|---|---|---|
+| Components | `dialog_component_view`¹ | |
+| | `dialog_component_open` | `link_type`, `link_content` when opened by a Dialog link |
+| Product questions | `dialog_product_question_view`¹, `dialog_product_question_click` | `product_question_id`, `position`, `question_list_id` |
+| Message | `dialog_message_submit` | `message_id`, `input_method`, `attachment_type`, `product_question_id` for a product question |
+| Products | `dialog_product_list_view`¹, `dialog_product_click`, `dialog_product_add` | `items` (`item_id`, `index`), and for a product from a list `list_type` with `message_id` (recommendation, comparison) or `query_id` (search results), `flow_id` |
+| Flow | `dialog_flow_start`, `dialog_flow_complete` | `flow_id`, `flow_run_id` |
+| | `dialog_flow_step_view`¹, `dialog_flow_step_start`, `dialog_flow_step_skip` | `flow_id`, `flow_run_id`, `step_type`, `step_number` |
+| | `dialog_flow_step_complete` | same, plus `message_id` when a message answers the step |
+| Handoff | `dialog_handoff_view`¹, `dialog_handoff_click`, `dialog_handoff_complete` | `handoff_type`, `provider`, `message_id` |
+| | `dialog_handoff_fail` | same, plus `fail_reason` |
+
+¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
+
+`DIALOG_EVENT_VALUES` holds the closed value lists (`feature`, `component`, `link_type`, `input_method`, `attachment_type`, `list_type`, `step_type`, `handoff_type`, `fail_reason`); `DialogEventValue<'feature'>` is the type of one. The shared property groups are exported as `FlowProperties`, `FlowStepProperties`, `ProductListProperties` and `HandoffProperties`.
+
+`dialog_product_question_viewed` and `dialog_product_question_clicked` (`PRODUCT_QUESTION_VIEWED`, `PRODUCT_QUESTION_CLICKED`) are deprecated, replaced by `dialog_product_question_view` and `dialog_product_question_click`: they are still accepted, with any properties.
 
 #### Listen for Assistant Events
 
