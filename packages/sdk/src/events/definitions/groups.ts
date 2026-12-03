@@ -1,8 +1,8 @@
 // Property groups shared by several events.
 import type {
-  DialogHandoffType,
-  DialogListType,
-  DialogStepType,
+  DialogEventHandoffType,
+  DialogEventListType,
+  DialogEventStepType,
 } from "./values";
 
 /** A flow run. `flow_run_id` is the server's `qualification_id`. */
@@ -12,7 +12,7 @@ export interface FlowProperties {
 }
 
 export interface FlowStepProperties extends FlowProperties {
-  step_type: DialogStepType;
+  step_type: DialogEventStepType;
   /** 1-based. */
   step_number: number;
 }
@@ -38,18 +38,18 @@ export interface DialogEventItem {
 export type ProductListProperties = { flow_id?: string } & (
   | {
       list_type:
-        | typeof DialogListType.Recommendation
-        | typeof DialogListType.Comparison;
+        | typeof DialogEventListType.Recommendation
+        | typeof DialogEventListType.Comparison;
       message_id: string;
       query_id?: never;
     }
   | {
-      list_type: typeof DialogListType.SearchResults;
+      list_type: typeof DialogEventListType.SearchResults;
       query_id: string;
       message_id?: never;
     }
   | {
-      list_type: typeof DialogListType.CrossSell;
+      list_type: typeof DialogEventListType.CrossSell;
       message_id?: never;
       query_id?: never;
     }
@@ -64,7 +64,7 @@ export interface NoProductListProperties {
 }
 
 export interface HandoffProperties {
-  handoff_type: DialogHandoffType;
+  handoff_type: DialogEventHandoffType;
   /** The helpdesk, e.g. `gorgias`, `zendesk`. */
   provider: string;
   /** The assistant message that offered the handoff. */

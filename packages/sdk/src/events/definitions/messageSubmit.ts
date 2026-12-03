@@ -1,7 +1,7 @@
 import type {
-  DialogAttachmentType,
+  DialogEventAttachmentType,
+  DialogEventInputMethod,
   DialogEventLocation,
-  DialogInputMethod,
 } from "./values";
 
 /**
@@ -11,16 +11,16 @@ export const MESSAGE_SUBMIT = "dialog_message_submit";
 
 export type MessageSubmitProperties = DialogEventLocation & {
   message_id: string;
-  attachment_type?: DialogAttachmentType;
+  attachment_type?: DialogEventAttachmentType;
 } & (
     | {
-        input_method: typeof DialogInputMethod.ProductQuestion;
+        input_method: typeof DialogEventInputMethod.ProductQuestion;
         product_question_id: string | null;
       }
     | {
         input_method: Exclude<
-          DialogInputMethod,
-          typeof DialogInputMethod.ProductQuestion
+          DialogEventInputMethod,
+          typeof DialogEventInputMethod.ProductQuestion
         >;
         product_question_id?: never;
       }
