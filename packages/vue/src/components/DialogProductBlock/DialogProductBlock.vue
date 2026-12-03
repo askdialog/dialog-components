@@ -47,7 +47,8 @@ import DialogInput from "./DialogInput.vue";
 import ThemeProvider from "./ThemeProvider.vue";
 import { computed, onMounted, ref, watch } from "vue";
 
-const BLOCK_QUESTIONS_LIMIT = 2;
+// Shown when the route does not say how many questions the organization shows.
+const DEFAULT_SHOWN_COUNT = 2;
 const PANEL_QUESTIONS_LIMIT = 5;
 
 interface Props {
@@ -84,8 +85,12 @@ const assistantName = computed(() => {
 const description = computed(() => {
   return isFetchingSuggestions.value ? "" : suggestionData.value?.description;
 });
+// The organization's count, never more than the questions received.
 const blockQuestions = computed(() =>
-  suggestionData.value?.questions?.slice(0, BLOCK_QUESTIONS_LIMIT),
+  suggestionData.value?.questions?.slice(
+    0,
+    suggestionData.value.shownCount ?? DEFAULT_SHOWN_COUNT,
+  ),
 );
 const inputPlaceholder = computed(() => {
   return isFetchingSuggestions.value

@@ -1,0 +1,12 @@
+{
+  "name": "@askdialog/tracker",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/tracker/src",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "outputs": ["{projectRoot}/dist"]
+    }
+  },
+  "tags": ["type:library", "scope:tracker"]
+}

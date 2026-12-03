@@ -67,6 +67,8 @@ describe("getSearchTexts", () => {
 
   it.each([
     ["ar-SA", "المنتجات"],
+    ["cs-CZ", "Produkty"],
+    ["da-DK", "Produkter"],
     ["de-DE", "Produkte"],
     ["en-US", "Products"],
     ["es-ES", "Productos"],
@@ -101,6 +103,15 @@ describe("getSearchTexts", () => {
     [22, "22 wyniki"],
   ])("counts %d results by Polish plural forms", (count, text) => {
     expect(getSearchTexts("pl-PL").resultsCount(count)).toBe(text);
+  });
+
+  it.each([
+    [1, "1 výsledek"],
+    [3, "3 výsledky"],
+    [5, "5 výsledků"],
+    [22, "22 výsledků"],
+  ])("counts %d results by Czech plural forms", (count, text) => {
+    expect(getSearchTexts("cs-CZ").resultsCount(count)).toBe(text);
   });
 
   it.each([

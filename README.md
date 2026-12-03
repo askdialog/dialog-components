@@ -46,6 +46,7 @@ This monorepo contains the following packages:
 | [`@askdialog/dialog-sdk`](./packages/sdk) | [![npm](https://img.shields.io/npm/v/@askdialog/dialog-sdk.svg)](https://www.npmjs.com/package/@askdialog/dialog-sdk) | Core SDK with AI assistant functionality |
 | [`@askdialog/dialog-vue`](./packages/vue) | [![npm](https://img.shields.io/npm/v/@askdialog/dialog-vue.svg)](https://www.npmjs.com/package/@askdialog/dialog-vue) | Vue 3 component library |
 | [`@askdialog/dialog-react`](./packages/react) | [![npm](https://img.shields.io/npm/v/@askdialog/dialog-react.svg)](https://www.npmjs.com/package/@askdialog/dialog-react) | React 19 component library |
+| [`@askdialog/tracker`](./packages/tracker) | [![npm](https://img.shields.io/npm/v/@askdialog/tracker.svg)](https://www.npmjs.com/package/@askdialog/tracker) | Storefront tracker |
 
 ## Quick Start
 
@@ -402,6 +403,7 @@ dialog-components/
 │   ├── sdk/              # @askdialog/dialog-sdk - Core SDK
 │   ├── vue/              # @askdialog/dialog-vue - Vue 3 components
 │   ├── react/            # @askdialog/dialog-react - React components
+│   ├── tracker/          # @askdialog/tracker - Storefront tracker
 │   ├── vue-example/      # Vue development app
 │   └── react-example/    # React development app
 ├── .changeset/           # Version management
