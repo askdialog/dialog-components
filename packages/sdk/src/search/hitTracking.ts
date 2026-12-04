@@ -14,13 +14,16 @@ type HitTrackingOptions = Pick<
 
 /** Impressions, selections and the opened signal of the controller's hits. */
 export interface HitTracking
-  extends Pick<SearchController, "observeHit" | "selectHit" | "productUrl"> {
+  extends Pick<
+    SearchController,
+    "observeHit" | "observeEmptyState" | "selectHit" | "productUrl"
+  > {
   open(): void;
   /** Start a new impression context for each new products result. */
   onProducts(products: SearchResult<SearchProductHit>): void;
   /** Flush qualified impressions; the next result starts a new context. */
   close(): void;
-  /** Stop tracking; `observeHit` and `selectHit` then do nothing. */
+  /** Stop tracking; `observeHit`, `observeEmptyState` and `selectHit` then do nothing. */
   dispose(): void;
 }
 
@@ -51,6 +54,12 @@ export const createHitTracking = ({
       const result = products();
       if (!disposed && result !== undefined) {
         binding.observeResult(element, result, index);
+      }
+    },
+
+    observeEmptyState(element) {
+      if (!disposed && products() !== undefined) {
+        binding.observeEmptyState(element);
       }
     },
 

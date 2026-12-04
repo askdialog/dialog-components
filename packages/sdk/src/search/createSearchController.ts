@@ -180,6 +180,7 @@ export function createSearchController(
 
     // Hit tracking does nothing once disposed.
     observeHit: hitTracking.observeHit,
+    observeEmptyState: hitTracking.observeEmptyState,
     selectHit: hitTracking.selectHit,
     productUrl: hitTracking.productUrl,
 

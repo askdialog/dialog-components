@@ -14,7 +14,13 @@ type ObserverCallback = (
   entries: Array<Partial<IntersectionObserverEntry>>,
 ) => void;
 
-let observerCallback: ObserverCallback;
+// The legacy and catalogue trackers each create an observer; both see every entry.
+let observerCallbacks: ObserverCallback[] = [];
+const observerCallback: ObserverCallback = (entries) => {
+  for (const callback of observerCallbacks) {
+    callback(entries);
+  }
+};
 
 const productHit = (id: number, url: string): SearchProductHit => ({
   objectID: `v${id}`,
@@ -54,6 +60,7 @@ const ENVELOPE = {
   page: 2,
   total_hits: 30,
   query_length: 5,
+  catalogue_tracked: true,
 };
 
 const transport = vi.fn<() => Promise<SearchResponse>>();
@@ -96,7 +103,7 @@ beforeEach(() => {
     "IntersectionObserver",
     class {
       constructor(callback: ObserverCallback) {
-        observerCallback = callback;
+        observerCallbacks.push(callback);
       }
       observe = vi.fn();
       unobserve = vi.fn();
@@ -113,6 +120,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  observerCallbacks = [];
   vi.clearAllMocks();
 });
 
@@ -185,6 +193,7 @@ describe("search controller hit tracking", () => {
     expect(trackOpenedSearch).toHaveBeenCalledWith({
       surface: "search_page",
       search_type: "lexical",
+      catalogue_tracked: true,
     });
   });
 
