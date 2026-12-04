@@ -770,7 +770,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 
 Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
 
-**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties.
+**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that sends both for the same action sets `catalogue_tracked: true` on the legacy copy: the widget sends that copy to PostHog only, without the marker, and leaves the collector to the new event.
 
 #### Listen for Assistant Events
 
