@@ -1,6 +1,11 @@
 <template>
   <ThemeProvider :theme="props.client.theme">
-    <div id="dialog-instant" class="dialog-block-container" :dir="direction">
+    <div
+      id="dialog-instant"
+      ref="componentRef"
+      class="dialog-block-container"
+      :dir="direction"
+    >
       <DialogBlockHeader :title="assistantName" :description="description" />
       <DialogBlockSuggestionsContainer
         :client="props.client"
@@ -13,6 +18,7 @@
       />
       <DialogInput
         v-if="props.enableInput"
+        embedded
         :client="props.client"
         :placeholder="inputPlaceholder"
         :product-id="props.productId"
@@ -33,6 +39,11 @@
 </template>
 
 <script setup lang="ts">
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import {
   addAuditCapability,
   Dialog,
@@ -65,6 +76,10 @@ const props = withDefaults(defineProps<Props>(), {
   selectedVariantId: undefined,
 });
 
+const componentRef = useComponentView(
+  DialogEventFeature.Assistant,
+  () => DialogEventComponent.ProductBlock,
+);
 onMounted(() => {
   registerDialogInstallation({
     method: "vue",
