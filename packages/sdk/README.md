@@ -730,29 +730,47 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares each of Dialog's own storefront events once, with its name constant and its properties type, and loads nothing else. `trackDialogEvent(event, properties)` is the one call for every event: it pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser: pass the values as you have them, null when there is none.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser.
+
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
-    PRODUCT_QUESTION_CLICKED,
+    DialogEventComponent,
+    DialogEventFeature,
+    FLOW_STEP_VIEW,
+    DialogEventStepType,
     trackDialogEvent,
 } from '@askdialog/dialog-sdk/events';
 
-trackDialogEvent(PRODUCT_QUESTION_CLICKED, {
-    product_question_id: question.id ?? null, // {string | null}
-    product_id: '9403924119882',              // the store's product id, the GA4 item_id
-    locale: 'en-US',
-    position: 1,                              // 1-based, in the surface
-    entry_point: 'pdp_block',
-    surface: 'product_block',
-    recommendation_id: suggestion.recommendationId ?? null,
+trackDialogEvent(FLOW_STEP_VIEW, {
+    feature: DialogEventFeature.GuidedFlow,
+    component: DialogEventComponent.Modal,
+    flow_id: flow.id,
+    flow_run_id: qualificationId, // the server's qualification_id
+    step_type: DialogEventStepType.Photo,
+    step_number: 2,               // 1-based
 });
 ```
 
-| Event | Name constant | Properties type | Sent when |
-|---|---|---|---|
-| `dialog_product_question_viewed` | `PRODUCT_QUESTION_VIEWED` | `ProductQuestionViewedProperties` | a product question is at least 50 % visible for 1 continuous second, once per page display |
-| `dialog_product_question_clicked` | `PRODUCT_QUESTION_CLICKED` | `ProductQuestionClickedProperties` | the shopper activates a product question |
+| Family | Constants | Own properties |
+|---|---|---|
+| Components | `COMPONENT_VIEW`¹ | |
+| | `COMPONENT_OPEN` | `link_type`, `link_content` when opened by a Dialog link |
+| Product questions | `PRODUCT_QUESTION_VIEW`¹, `PRODUCT_QUESTION_CLICK` | `product_question_id`, `position`, `question_list_id` |
+| Message | `MESSAGE_SUBMIT` | `message_id`, `input_method`, `attachment_type`, `product_question_id` for a product question |
+| Products | `PRODUCT_LIST_VIEW`¹, `PRODUCT_CLICK`, `PRODUCT_ADD` | `items` (`item_id`, `index`), and for a product from a list `list_type` with `message_id` (recommendation, comparison) or `query_id` (search results), `flow_id` |
+| Flow | `FLOW_START`, `FLOW_COMPLETE` | `flow_id`, `flow_run_id` |
+| | `FLOW_STEP_VIEW`¹, `FLOW_STEP_START`, `FLOW_STEP_SKIP` | `flow_id`, `flow_run_id`, `step_type`, `step_number` |
+| | `FLOW_STEP_COMPLETE` | same, plus `message_id` when a message answers the step |
+| Handoff | `HANDOFF_VIEW`¹, `HANDOFF_CLICK`, `HANDOFF_COMPLETE` | `handoff_type`, `provider`, `message_id` |
+| | `HANDOFF_FAIL` | same, plus `fail_reason` |
+
+¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
+
+Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
+
+**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties.
 
 #### Listen for Assistant Events
 

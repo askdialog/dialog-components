@@ -1,6 +1,12 @@
+// LEGACY: do not use in new code, send PRODUCT_QUESTION_CLICK instead.
+// Today's PostHog event, kept for the blocks and the SDK versions that still send it.
+/** @deprecated Use `dialog_product_question_click`. */
 export const PRODUCT_QUESTION_CLICKED = "dialog_product_question_clicked";
 
-/** The shopper activated a product question. */
+/**
+ * The shopper activated a product question.
+ * @deprecated Use `dialog_product_question_click`.
+ */
 export interface ProductQuestionClickedProperties {
   /** Null while the organization is on the legacy reader. */
   product_question_id: string | null;
