@@ -46,6 +46,8 @@ export interface HitsRenderState {
 export interface HitsConnector extends Connector<HitsRenderState> {
   /** Track impressions for the element rendering `hits[index]`. */
   observe(element: Element, index: number): void;
+  /** Track the view of the element rendering the no-results state. */
+  observeEmpty(element: Element): void;
   /**
    * Record the selection of `hits[index]` and navigate unless `{ navigate: false }`.
    * Returns true when navigation ran; call `preventDefault()` then.
@@ -120,6 +122,12 @@ export function connectHits(controller: SearchController): HitsConnector {
     observe(element, index) {
       if (!disposed()) {
         controller.observeHit(element, index);
+      }
+    },
+
+    observeEmpty(element) {
+      if (!disposed()) {
+        controller.observeEmptyState(element);
       }
     },
 

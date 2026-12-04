@@ -1,5 +1,6 @@
 // Property names are forwarded unchanged to analytics; renaming them breaks consumers.
 
+// `smart_discovery` is retired: kept for existing callers, it sends no catalogue event.
 export const SEARCH_SURFACES = [
   "autocomplete",
   "search_page",
@@ -27,12 +28,16 @@ export interface SearchAnalyticsEnvelope {
   total_hits: number;
   /** Number of code points in the trimmed query. */
   query_length: number;
+  /** Set by the search controller when it also sends this search's catalogue events. */
+  catalogue_tracked?: boolean;
 }
 
 /** The shopper opened search (focused the search input). */
 export interface OpenedSearchParams {
   surface: SearchSurface;
   search_type: SearchType;
+  /** Set by the search controller when it also sends this search's catalogue events. */
+  catalogue_tracked?: boolean;
 }
 
 /** Position is one-based across pages: page 2 at 20 hits/page starts at 21. */
