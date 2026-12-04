@@ -4,6 +4,7 @@ import {
   SearchResultItem,
 } from "../types/searchAnalytics";
 import { SearchControllerAnalytics } from "../types/searchController";
+import { createSearchCatalogueTracking } from "./searchCatalogueTracking";
 import {
   createSearchImpressionTracker,
   SearchImpressionTracker,
@@ -18,6 +19,7 @@ export interface ControllerAnalyticsBinding {
     result: SearchResult<SearchProductHit>,
     index: number,
   ): void;
+  observeEmptyState(element: Element): void;
   select(result: SearchResult<SearchProductHit>, index: number): void;
   close(): void;
   dispose(): void;
@@ -38,6 +40,9 @@ export function createControllerAnalytics(
 ): ControllerAnalyticsBinding {
   let impressions: SearchImpressionTracker | undefined;
   let envelope: SearchAnalyticsEnvelope | undefined;
+  const catalogue = createSearchCatalogueTracking(analytics.surface);
+  // Tells a bridge translating the legacy messages that the catalogue has them already.
+  const marker = catalogue === undefined ? {} : { catalogue_tracked: true };
 
   // Defer browser-dependent tracking until a response arrives.
   const tracker = (): SearchImpressionTracker => {
@@ -53,7 +58,9 @@ export function createControllerAnalytics(
       analytics.trackOpenedSearch?.({
         surface: analytics.surface,
         search_type: "lexical",
+        ...marker,
       });
+      catalogue?.open();
     },
     onResponse(result) {
       envelope = {
@@ -66,22 +73,31 @@ export function createControllerAnalytics(
         page: result.page + 1,
         total_hits: result.nbHits,
         query_length: [...result.query].length,
+        ...marker,
       };
       tracker().setContext(envelope);
+      catalogue?.onResponse(result);
       if (result.nbHits === 0) {
-        // Empty results emit immediately without visibility tracking.
+        // Legacy: empty results emit at once, the catalogue waits for `observeEmptyState`.
         analytics.trackViewSearchResults({ ...envelope, items: [] });
       }
     },
     observeResult(element, result, index) {
-      tracker().observe(element, resultItem(result, index));
+      const item = resultItem(result, index);
+      tracker().observe(element, item);
+      catalogue?.observeResult(element, item);
+    },
+    observeEmptyState(element) {
+      catalogue?.observeEmptyState(element);
     },
     select(result, index) {
       if (envelope === undefined) {
         return;
       }
       const item = resultItem(result, index);
-      // Count the impression before recording the selection.
+      // A click is a click, even before its result counts as seen.
+      catalogue?.select(result, item);
+      // Legacy: count the impression before recording the selection.
       tracker().forceImpression(item);
       analytics.trackSelectSearchResult({ ...envelope, items: [item] });
     },
@@ -90,9 +106,11 @@ export function createControllerAnalytics(
       impressions?.disconnect();
       impressions = undefined;
       envelope = undefined;
+      catalogue?.close();
     },
     dispose() {
       impressions?.disconnect();
+      catalogue?.close();
     },
   };
 }

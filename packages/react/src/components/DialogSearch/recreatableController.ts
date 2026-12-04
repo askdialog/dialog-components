@@ -63,6 +63,7 @@ export const createRecreatableController = (
     open: () => run((c) => c.open()),
     close: () => run((c) => c.close()),
     observeHit: (element, index) => run((c) => c.observeHit(element, index)),
+    observeEmptyState: (element) => run((c) => c.observeEmptyState(element)),
     selectHit: (index, options) => !disposed && get().selectHit(index, options),
     productUrl: (hit) => get().productUrl(hit),
     retry: () => run((c) => c.retry()),

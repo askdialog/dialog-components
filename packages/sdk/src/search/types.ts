@@ -116,10 +116,7 @@ export interface SearchControllerOptions extends SearchFacetsOptions {
    * merchant config when `config` is absent; without either, the context keeps no config.
    */
   apiKey?: string;
-  /**
-   * The merchant config when the surface already has it, e.g. from
-   * `loadMerchantConfig`; nothing is then loaded.
-   */
+  /** The merchant config when the surface already has it, e.g. from `loadMerchantConfig`; nothing is then loaded. */
   config?: MerchantConfig;
   /** Replace some of the default texts. */
   texts?: Partial<SearchTexts>;
@@ -171,6 +168,8 @@ export interface SearchController {
   close(): void;
   /** Track impressions for the element rendering `results.products.hits[index]`. */
   observeHit(element: Element, index: number): void;
+  /** Track the view of the element rendering the no-results state, reported as an empty list. */
+  observeEmptyState(element: Element): void;
   /**
    * Record the impression and selection of `results.products.hits[index]`, then
    * call `navigate`. Pass `{ navigate: false }` for middle-clicks or modified clicks.

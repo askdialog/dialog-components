@@ -61,6 +61,11 @@ export const createSearchDraft = (parent: SearchController): SearchDraft => {
         parent.observeHit(element, index);
       }
     },
+    observeEmptyState(element) {
+      if (!ended) {
+        parent.observeEmptyState(element);
+      }
+    },
     selectHit: (index, options) => !ended && parent.selectHit(index, options),
     productUrl: (hit) => parent.productUrl(hit),
 
