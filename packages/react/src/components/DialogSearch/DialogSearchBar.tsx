@@ -1,3 +1,8 @@
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import type { FC, FormEvent } from "react";
 import { connectSearchBox, type SearchController } from "@askdialog/dialog-sdk";
 import { ArrowUpIcon } from "../../icons/ArrowUpIcon";
@@ -18,6 +23,12 @@ export const DialogSearchBar: FC<DialogSearchBarProps> = ({
   autoFocus = false,
   submitAriaLabel = "Search",
 }) => {
+  const componentRef = useComponentView(
+    DialogEventFeature.Search,
+    controller.getSnapshot().context.surface === "smart_discovery"
+      ? undefined
+      : DialogEventComponent.SearchBar,
+  );
   const [{ query }, searchBox] = useConnector(connectSearchBox, controller);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -26,7 +37,12 @@ export const DialogSearchBar: FC<DialogSearchBarProps> = ({
   };
 
   return (
-    <form className="dialog-search-bar" role="search" onSubmit={handleSubmit}>
+    <form
+      ref={componentRef}
+      className="dialog-search-bar"
+      role="search"
+      onSubmit={handleSubmit}
+    >
       <div className="dialog-search-bar-field">
         <span className="dialog-search-bar-icon">
           <ShurikenIcon />

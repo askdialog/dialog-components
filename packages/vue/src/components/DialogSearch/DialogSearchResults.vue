@@ -72,6 +72,11 @@ import {
   type SearchSnapshot,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import { computed } from "vue";
 import ArrowRightIcon from "../../icons/ArrowRightIcon.vue";
 import DialogSearchCollections from "./DialogSearchCollections.vue";
@@ -125,6 +130,15 @@ const { isOpen, panelRef } = useOutsideDismiss(
   hasResults,
   computed(() => searchBox.value.query),
   anchorRef,
+);
+
+useComponentView(
+  DialogEventFeature.Search,
+  () =>
+    props.state.context.surface === "search_page"
+      ? DialogEventComponent.SearchPage
+      : undefined,
+  panelRef,
 );
 
 const showPanel = computed(

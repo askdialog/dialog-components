@@ -1,3 +1,8 @@
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import { type FC, useRef, useState, type KeyboardEvent } from "react";
 import type { Dialog } from "@askdialog/dialog-sdk";
 import { ArrowIcon } from "../../icons/ArrowIcon";
@@ -5,6 +10,8 @@ import { getInputMessages } from "./inputMessages";
 import "./DialogInput.css";
 
 interface DialogInputProps {
+  /** The enclosing product block owns the component view when embedded. */
+  embedded?: boolean;
   client: Dialog;
   /** @deprecated Ignored: the input always shows the fixed AI text. */
   placeholder?: string;
@@ -14,11 +21,16 @@ interface DialogInputProps {
 }
 
 export const DialogInput: FC<DialogInputProps> = ({
+  embedded = false,
   client,
   productId,
   productTitle,
   selectedVariantId,
 }) => {
+  const componentRef = useComponentView(
+    DialogEventFeature.Assistant,
+    embedded ? undefined : DialogEventComponent.ProductBlock,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState("");
   const messages = getInputMessages(client.locale);
@@ -49,7 +61,7 @@ export const DialogInput: FC<DialogInputProps> = ({
   };
 
   return (
-    <div className="dialog-input-container">
+    <div ref={componentRef} className="dialog-input-container">
       <div className="dialog-input-wrapper" onClick={focusInput}>
         <input
           id="dialog-ask-anything-input-ai-input"
