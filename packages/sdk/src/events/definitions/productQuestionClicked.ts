@@ -19,4 +19,9 @@ export interface ProductQuestionClickedProperties {
   surface: string;
   /** The `recommendationId` of the response that picked the question, null when none. */
   recommendation_id: string | null;
+  /**
+   * Set by a surface that also sends `dialog_product_question_click` for the same action:
+   * the widget then sends this copy to PostHog only, without this property.
+   */
+  catalogue_tracked?: true;
 }
