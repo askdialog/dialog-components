@@ -1,5 +1,18 @@
 # @askdialog/dialog-sdk
 
+## 3.18.0
+
+### Minor Changes
+
+- 79b7ed3: Forward existing merchant cart and order tracking to the storefront collector. Warn once per page when using the deprecated tracking methods or constructor consent option.
+- cac28e4: Measure storefront activity through the SDK with `consent()`, `track()`, and automatic page views.
+
+### Patch Changes
+
+- fadf53f: Associate Dialog requests with the current page view and, with consent, the shopper's storefront visit.
+- Updated dependencies [dce31a7]
+  - @askdialog/tracker@0.3.0
+
 ## 3.17.0
 
 ### Minor Changes

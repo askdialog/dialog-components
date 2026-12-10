@@ -1,5 +1,11 @@
 # @askdialog/tracker
 
+## 0.3.0
+
+### Minor Changes
+
+- dce31a7: Allow storefront producers to set the source of their automatic page views.
+
 ## 0.2.0
 
 ### Minor Changes
