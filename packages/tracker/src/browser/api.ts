@@ -1,4 +1,4 @@
-import { collectorUrl, DEFAULT_API_URL } from "../core/collector.js";
+import { DEFAULT_API_URL } from "../core/collector.js";
 import {
   createStorefrontEvent,
   STOREFRONT_SOURCES,
@@ -51,7 +51,7 @@ export const init = (options: InitOptions): void => {
 
       return;
     }
-    start(collectorUrl(isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL));
+    start(isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL, apiKey);
   } catch {
     // Never throws on the host page.
   }

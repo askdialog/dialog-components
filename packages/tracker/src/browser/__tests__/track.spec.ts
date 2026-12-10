@@ -30,8 +30,8 @@ describe("track", () => {
     page.tracker.track("add_to_cart", { currency: "EUR", value: 12 });
     await settle();
 
-    expect(page.fetch).toHaveBeenCalledOnce();
-    expect(page.fetch.mock.calls[0]?.[0]).toBe(COLLECTOR_URL);
+    expect(page.collectorRequests()).toHaveLength(1);
+    expect(page.collectorRequests()[0]?.[0]).toBe(COLLECTOR_URL);
     expect(page.sentEvents()).toEqual([
       expect.objectContaining({
         type: "com.dialog.storefront.add_to_cart",
@@ -57,7 +57,7 @@ describe("track", () => {
     page.tracker.track("view_cart", {});
     await settle();
 
-    expect(page.fetch.mock.calls[0]?.[0]).toBe(
+    expect(page.collectorRequests()[0]?.[0]).toBe(
       "http://localhost:3001/storefront-events/collect",
     );
   });
@@ -84,7 +84,7 @@ describe("track", () => {
       page.tracker.track(name as "view_item", {});
       await settle();
 
-      expect(page.fetch).not.toHaveBeenCalled();
+      expect(page.collectorRequests()).toHaveLength(0);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(`"${name}"`));
     },
   );
@@ -171,6 +171,6 @@ describe("on the host page", () => {
     }).not.toThrow();
     await settle();
 
-    expect(page.fetch).not.toHaveBeenCalled();
+    expect(page.collectorRequests()).toHaveLength(0);
   });
 });
