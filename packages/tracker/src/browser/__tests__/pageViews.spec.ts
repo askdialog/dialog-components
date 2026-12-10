@@ -58,6 +58,9 @@ it("counts the initial page and each distinct URL, including back navigation", a
     ["page_view", `${origin}/products?sort=price`, `${origin}/products`],
     ["page_view", `${origin}/`, `${origin}/products?sort=price`],
   ]);
+  for (const [, request] of page.fetch.mock.calls) {
+    expect(request.headers).toHaveProperty("x-dialog-api-key", "key");
+  }
 });
 
 it("holds page views in order with other events and keeps their original URLs", async () => {

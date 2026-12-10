@@ -74,7 +74,7 @@ export const init = (options: InitOptions): void => {
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
     );
-    if (start(url) && pageViews !== false) {
+    if (start(url, apiKey) && pageViews !== false) {
       watchPageViews((properties) => record("page_view", properties));
     }
   } catch {

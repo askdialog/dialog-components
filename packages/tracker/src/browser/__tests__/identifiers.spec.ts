@@ -31,7 +31,7 @@ it("keeps only the page view id until initialized and consented, and after denia
   consent(true);
   await expect(identifiers()).resolves.toStrictEqual(beforeInit);
   consent(false);
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   await expect(identifiers()).resolves.toStrictEqual(beforeInit);
 
   expect(writeCookie).not.toHaveBeenCalled();
@@ -40,7 +40,7 @@ it("keeps only the page view id until initialized and consented, and after denia
 
 it("shares its page view id with events and changes it when the URL changes", async () => {
   const { consent, identifiers, init, track } = page.tracker;
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   const first = await identifiers();
   expect(first).toStrictEqual({ page_view_id: expect.any(String) });
   track("view_item");
@@ -59,7 +59,7 @@ it("shares its page view id with events and changes it when the URL changes", as
 
 it("creates the identifiers used by events and extends the session on a later call", async () => {
   const { consent, identifiers, init, track } = page.tracker;
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   consent(true);
   const ids = await identifiers();
   expect(ids).toStrictEqual({
@@ -84,7 +84,7 @@ it("creates the identifiers used by events and extends the session on a later ca
 it("leaves out the persistent identifiers when the visitor cookie is refused", async () => {
   const { consent, identifiers, init } = page.tracker;
   refuseCookies((cookie) => cookie.startsWith(`${VISITOR_COOKIE}=`));
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   consent(true);
 
   await expect(identifiers()).resolves.toStrictEqual({
@@ -99,7 +99,7 @@ it("leaves out the window id when session storage throws", async () => {
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
     throw new DOMException("blocked", "SecurityError");
   });
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   consent(true);
 
   await expect(identifiers()).resolves.toStrictEqual({
@@ -114,7 +114,7 @@ it("resolves when reading cookies throws", async () => {
   vi.spyOn(Document.prototype, "cookie", "get").mockImplementation(() => {
     throw new DOMException("blocked", "SecurityError");
   });
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   consent(true);
 
   await expect(identifiers()).resolves.toStrictEqual({
@@ -135,7 +135,7 @@ it("discards an in-flight read when consent is withdrawn and granted again", asy
 
     return false;
   });
-  init({ apiKey: "key" });
+  init({ apiKey: "key", pageViews: false });
   consent(true);
 
   await expect(identifiers()).resolves.toStrictEqual({

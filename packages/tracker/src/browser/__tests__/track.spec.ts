@@ -23,15 +23,24 @@ beforeEach(async () => {
 afterEach(closePage);
 
 describe("track", () => {
-  it("sends a storefront event to the collector once consent is granted", async () => {
+  it("sends only a keyed collector request once consent is granted", async () => {
     page.tracker.init({ apiKey: "key", pageViews: false });
+    page.tracker.init({ apiKey: "another-key", pageViews: false });
     page.tracker.consent(true);
 
     page.tracker.track("add_to_cart", { currency: "EUR", value: 12 });
     await settle();
 
-    expect(page.fetch).toHaveBeenCalledOnce();
-    expect(page.fetch.mock.calls[0]?.[0]).toBe(COLLECTOR_URL);
+    expect(page.fetch).toHaveBeenCalledExactlyOnceWith(
+      COLLECTOR_URL,
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-dialog-api-key": "key",
+        },
+      }),
+    );
     expect(page.sentEvents()).toEqual([
       expect.objectContaining({
         type: "com.dialog.storefront.add_to_cart",
@@ -48,6 +57,9 @@ describe("track", () => {
         },
       }),
     ]);
+    expect(page.sentEvents()[0]?.data.context).not.toHaveProperty(
+      "organization_slug",
+    );
   });
 
   it("sends to the API origin init names", async () => {

@@ -16,7 +16,12 @@ interface HeldEvent {
   source: StorefrontSource;
 }
 
-let collector: string | undefined;
+interface Collector {
+  url: string;
+  apiKey: string;
+}
+
+let collector: Collector | undefined;
 let consent: "pending" | "granted" | "denied" = "pending";
 // Counts the denials, so a chain started before one stops.
 let denials = 0;
@@ -33,7 +38,7 @@ const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
 };
 
 const sendInOrder = async (
-  url: string,
+  { url, apiKey }: Collector,
   events: HeldEvent[],
   denialsAtFlush: number,
 ): Promise<void> => {
@@ -51,27 +56,28 @@ const sendInOrder = async (
       void sendStorefrontEvent(
         url,
         attributeStorefrontEvent(event, source, identity),
+        apiKey,
       );
     }
   }
 };
 
 const flush = (): void => {
-  const url = collector;
-  if (url === undefined || consent !== "granted") {
+  const destination = collector;
+  if (destination === undefined || consent !== "granted") {
     return;
   }
   const events = heldEvents.splice(0);
   const denialsAtFlush = denials;
-  enqueue(() => sendInOrder(url, events, denialsAtFlush));
+  enqueue(() => sendInOrder(destination, events, denialsAtFlush));
 };
 
 // The first init wins.
-export const start = (url: string): boolean => {
+export const start = (url: string, apiKey: string): boolean => {
   if (collector !== undefined) {
     return false;
   }
-  collector = url;
+  collector = { url, apiKey };
   flush();
 
   return true;
