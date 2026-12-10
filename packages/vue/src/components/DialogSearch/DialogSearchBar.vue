@@ -1,5 +1,10 @@
 <template>
-  <form class="dialog-search-bar" role="search" @submit.prevent="handleSubmit">
+  <form
+    ref="componentRef"
+    class="dialog-search-bar"
+    role="search"
+    @submit.prevent="handleSubmit"
+  >
     <div class="dialog-search-bar-field">
       <span class="dialog-search-bar-icon">
         <ShurikenIcon />
@@ -27,6 +32,11 @@
 </template>
 
 <script setup lang="ts">
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import { connectSearchBox, type SearchController } from "@askdialog/dialog-sdk";
 import ArrowUpIcon from "../../icons/ArrowUpIcon.vue";
 import ShurikenIcon from "../../icons/ShurikenIcon.vue";
@@ -45,6 +55,11 @@ const props = withDefaults(defineProps<Props>(), {
   submitAriaLabel: "Search",
 });
 
+const componentRef = useComponentView(DialogEventFeature.Search, () =>
+  props.controller.getSnapshot().context.surface === "smart_discovery"
+    ? undefined
+    : DialogEventComponent.SearchBar,
+);
 // The controller is fixed for the component's lifetime.
 const connector = connectSearchBox(props.controller);
 const searchBox = useConnector(connector);

@@ -1,5 +1,5 @@
 <template>
-  <div class="dialog-input-container">
+  <div ref="componentRef" class="dialog-input-container">
     <div class="dialog-input-wrapper" @click="focusInput">
       <input
         id="dialog-ask-anything-input-ai-input"
@@ -27,12 +27,19 @@
 </template>
 
 <script setup lang="ts">
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import type { Dialog } from "@askdialog/dialog-sdk";
 import ArrowIcon from "../../icons/ArrowIcon.vue";
 import { computed, ref } from "vue";
 import { getInputMessages } from "./inputMessages";
 
 interface Props {
+  /** The enclosing product block owns the component view when embedded. */
+  embedded?: boolean;
   client: Dialog;
   /** @deprecated Ignored: the input always shows the fixed AI text. */
   placeholder?: string;
@@ -42,6 +49,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const componentRef = useComponentView(DialogEventFeature.Assistant, () =>
+  props.embedded ? undefined : DialogEventComponent.ProductBlock,
+);
 const inputRef = ref<HTMLInputElement>();
 const inputValue = ref("");
 const messages = computed(() => getInputMessages(props.client.locale));
