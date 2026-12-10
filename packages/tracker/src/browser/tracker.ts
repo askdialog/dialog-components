@@ -1,10 +1,12 @@
 import {
   attributeStorefrontEvent,
   type StorefrontSource,
+  type StorefrontVisitor,
   type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
+import { currentPageViewId } from "./page.js";
 
 // Consent may never come: hold a page's worth, not a session's.
 const MAX_HELD_EVENTS = 50;
@@ -20,12 +22,14 @@ let consent: "pending" | "granted" | "denied" = "pending";
 let denials = 0;
 const heldEvents: HeldEvent[] = [];
 
-// One chain: events leave in order, and a withdrawal deletes the cookies after the last
-// event that read them, so no read in flight writes them again.
-let chain: Promise<void> = Promise.resolve();
+// Events leave in order, and withdrawals delete cookies after any read in flight.
+let chain: Promise<unknown> = Promise.resolve();
 
-const enqueue = (step: () => Promise<void>): void => {
-  chain = chain.then(step).catch(() => undefined);
+const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
+  const result = chain.then(step).catch(() => undefined);
+  chain = result;
+
+  return result;
 };
 
 const sendInOrder = async (
@@ -88,6 +92,24 @@ export const denyConsent = (): void => {
   if (withdrawn) {
     enqueue(forgetDialogIdentity);
   }
+};
+
+export type TrackerIdentifiers = {
+  page_view_id: string;
+} & Partial<StorefrontVisitor>;
+
+export const identifiers = async (): Promise<TrackerIdentifiers> => {
+  const page_view_id = currentPageViewId();
+  if (collector === undefined || consent !== "granted") {
+    return { page_view_id };
+  }
+  const denialsAtRead = denials;
+  const stillGranted = (): boolean => denials === denialsAtRead;
+  const identity = await enqueue(async () =>
+    stillGranted() ? readDialogIdentity() : undefined,
+  );
+
+  return stillGranted() ? { page_view_id, ...identity } : { page_view_id };
 };
 
 export const hold = (
