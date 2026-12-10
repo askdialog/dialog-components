@@ -57,6 +57,7 @@ describe("Dialog.addToCart", () => {
     const { dialog, emitExternalEvent } = buildDialog(
       vi.fn().mockResolvedValue(undefined),
     );
+    const track = vi.spyOn(dialog, "track");
 
     await dialog.addToCart(enrichedInput);
 
@@ -64,6 +65,7 @@ describe("Dialog.addToCart", () => {
       DialogEvents.TRACK_ADD_TO_CART,
       { userId: "user-1", ...enrichedInput },
     );
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("forwards the selling plan to the merchant callback and the event", async () => {
