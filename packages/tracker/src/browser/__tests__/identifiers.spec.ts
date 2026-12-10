@@ -14,12 +14,17 @@ import {
 } from "./trackerPage.js";
 
 let page: TrackerPage;
+const { pushState, replaceState } = history;
 
 beforeEach(async () => {
   page = await openPage();
 });
 
-afterEach(closePage);
+afterEach(() => {
+  history.pushState = pushState;
+  history.replaceState = replaceState;
+  closePage();
+});
 
 it("keeps only the page view id until initialized and consented, and after denial", async () => {
   const { consent, identifiers, init } = page.tracker;
@@ -40,7 +45,7 @@ it("keeps only the page view id until initialized and consented, and after denia
 
 it("shares its page view id with events and changes it when the URL changes", async () => {
   const { consent, identifiers, init, track } = page.tracker;
-  init({ apiKey: "key", pageViews: false });
+  init({ apiKey: "key" });
   const first = await identifiers();
   expect(first).toStrictEqual({ page_view_id: expect.any(String) });
   track("view_item");
