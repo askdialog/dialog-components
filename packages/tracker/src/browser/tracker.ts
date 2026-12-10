@@ -8,7 +8,7 @@ import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
 import { fetchRemoteConfig, type RemoteConfig } from "./remoteConfig.js";
 
-// Consent may never come: hold a page's worth, not a session's.
+// Bound the queue while waiting for consent or remote config.
 const MAX_HELD_EVENTS = 50;
 
 interface HeldEvent {
@@ -117,12 +117,10 @@ export const hold = (
   event: UnattributedStorefrontEvent,
   source: StorefrontSource,
 ): void => {
-  const waitingForInitOrConsent =
-    collector === undefined || consent !== "granted";
   if (
     remoteConfig?.ignored === true ||
     consent === "denied" ||
-    (waitingForInitOrConsent && heldEvents.length >= MAX_HELD_EVENTS)
+    heldEvents.length >= MAX_HELD_EVENTS
   ) {
     return;
   }

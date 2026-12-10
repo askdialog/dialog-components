@@ -34,7 +34,7 @@ it("requests config once on init using the API key and storefront locale", async
   );
 });
 
-it("waits for config before storing identity or sending events with the organization slug", async () => {
+it("holds at most 50 events while config is pending, then sends them with the organization slug", async () => {
   let answerConfig = () => {};
   const config = new Promise((resolve) => {
     answerConfig = () =>
@@ -46,7 +46,9 @@ it("waits for config before storing identity or sending events with the organiza
   page.fetch.mockResolvedValueOnce({ ok: true, json: () => config });
   page.tracker.init({ apiKey: "key" });
   page.tracker.consent(true);
-  page.tracker.track("view_item", {});
+  for (let index = 0; index < 51; index += 1) {
+    page.tracker.track("view_item", { index });
+  }
   await settle();
 
   expect(page.collectorRequests()).toHaveLength(0);
@@ -56,7 +58,12 @@ it("waits for config before storing identity or sending events with the organiza
   answerConfig();
   await settle();
 
-  expect(page.sentEvents()[0]?.data.context.organization_slug).toBe("acme");
+  const events = page.sentEvents();
+  expect(events).toHaveLength(50);
+  events.forEach((event, index) => {
+    expect(event.data.properties).toEqual({ index });
+    expect(event.data.context.organization_slug).toBe("acme");
+  });
 });
 
 it("drops events and skips every cookie write on an ignored hostname", async () => {

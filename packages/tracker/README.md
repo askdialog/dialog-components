@@ -25,7 +25,7 @@ track("add_to_cart", {
 
 No call throws: an unknown event name, a `consent` value other than a boolean or an `init` without `apiKey` logs a warning; `params` that are not an object are sent as `{}`; and a browser that refuses Dialog's cookies only stops the events from being sent.
 
-On `init`, the tracker loads the organization's configuration once per page. Events wait for it and include the organization slug when it is available. If the hostname is ignored in that configuration, the tracker sends no events and writes no cookies on that page.
+On `init`, the tracker loads the organization's configuration once per page. Up to 50 events wait for it and include the organization slug when it is available. If the hostname is ignored in that configuration, the tracker sends no events and writes no cookies on that page.
 
 ## Entries
 
