@@ -58,7 +58,7 @@ No call throws: an unknown event name, a `consent` value other than a boolean or
 
 To self-host the script, serve `dist/tracker.js` from the npm package and use its URL in the script tag.
 
-The queue accepts argument lists as above or arrays of the same arguments. It replays commands in order when the script loads and processes later pushes as they arrive. `init` takes the same options as the npm API, `consent` takes a boolean, and `track` accepts the same GA4 commerce and `dialog_*` names. `event` is an alias for the `track` command.
+The queue accepts argument lists as above or arrays of the same arguments. It replays commands in order when the script loads and processes later pushes as they arrive. `init` takes the same options as the npm API, `consent` takes a boolean, and `track` accepts the [event names listed under npm installation](#install-with-npm). `event` is an alias for the `track` command.
 
 GTM names itself as the producer with `dialog("track", name, params, "gtm")`. Valid producers are `gtm`, `sdk` (the default), `widget` and `pixel`. Objects with an `event` key stay in the queue for the widget.
 

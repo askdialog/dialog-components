@@ -1,4 +1,5 @@
 // Checks built package entries for CommonJS consumers and classic scripts.
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -13,18 +14,31 @@ const targets = (value) =>
 
 const failures = [];
 const verifyTrackerScript = (dir) => {
-  const window = { dialogLayer: [] };
-  const originalPush = window.dialogLayer.push;
+  const widgetEvent = { event: 'dialog_product_question_clicked' };
+  const layer = [['track', 'unsupported_preloaded_event'], widgetEvent];
+  const warnings = [];
+  const context = {
+    window: { dialogLayer: layer },
+    console: { warn: (message) => warnings.push(message) },
+  };
+  const originalPush = layer.push;
   try {
     const script = readFileSync(join(dir, 'dist/tracker.js'), 'utf8');
-    runInNewContext(script, { window });
-    const wrappedPush = window.dialogLayer.push;
-    runInNewContext(script, { window });
-    if (wrappedPush === originalPush || window.dialogLayer.push !== wrappedPush) {
-      failures.push('dist/tracker.js: expected one dialogLayer listener');
-    } else {
-      console.log('ok dist/tracker.js (classic script)');
-    }
+    runInNewContext(script, context);
+    const wrappedPush = layer.push;
+    assert.notEqual(wrappedPush, originalPush, 'expected a dialogLayer listener');
+    assert.equal(warnings.length, 1, 'expected the preloaded command to run');
+    assert.match(warnings[0], /unsupported_preloaded_event/);
+
+    runInNewContext(script, context);
+    assert.equal(layer.push, wrappedPush, 'expected a single dialogLayer listener');
+    layer.push(['track', 'unsupported_live_event'], widgetEvent);
+    assert.equal(warnings.length, 2, 'expected each command to run once');
+    assert.match(warnings[1], /unsupported_live_event/);
+    assert.equal(context.window.dialogLayer, layer);
+    assert.equal(layer[1], widgetEvent);
+    assert.equal(layer[3], widgetEvent);
+    console.log('ok dist/tracker.js (classic script)');
   } catch (error) {
     failures.push(`dist/tracker.js: ${error.message}`);
   }
