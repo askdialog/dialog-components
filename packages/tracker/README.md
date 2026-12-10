@@ -25,6 +25,8 @@ track("add_to_cart", {
 
 The tracker records a page view at startup and when a history navigation changes the URL. On navigation, `page_referrer` is the previous URL. Page views follow the same consent rules as other storefront events. Use `init({ apiKey, pageViews: false })` if another storefront producer, such as the Shopify web pixel, already sends them.
 
+Page views capture the title at the time of the URL change. If a router sets the title later, the event can carry the previous page's title.
+
 No call throws: an unknown event name, a `consent` value other than a boolean or an `init` without `apiKey` logs a warning; `params` that are not an object are sent as `{}`; and a browser that refuses Dialog's cookies only stops the events from being sent.
 
 ## Entries
