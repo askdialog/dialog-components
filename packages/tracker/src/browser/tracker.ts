@@ -2,10 +2,12 @@ import { collectorUrl } from "../core/collector.js";
 import {
   attributeStorefrontEvent,
   type StorefrontSource,
+  type StorefrontVisitor,
   type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
+import { currentPageViewId } from "./page.js";
 import { fetchRemoteConfig, type RemoteConfig } from "./remoteConfig.js";
 
 // Bound the queue while waiting for consent or remote config.
@@ -17,6 +19,7 @@ interface HeldEvent {
 }
 
 let collector: string | undefined;
+let configRequest: Promise<RemoteConfig> | undefined;
 let remoteConfig: RemoteConfig | undefined;
 let consent: "pending" | "granted" | "denied" = "pending";
 let withdrawalPending = false;
@@ -24,12 +27,14 @@ let withdrawalPending = false;
 let denials = 0;
 const heldEvents: HeldEvent[] = [];
 
-// One chain: events leave in order, and a withdrawal deletes the cookies after the last
-// event that read them, so no read in flight writes them again.
-let chain: Promise<void> = Promise.resolve();
+// Events leave in order, and withdrawals delete cookies after any read in flight.
+let chain: Promise<unknown> = Promise.resolve();
 
-const enqueue = (step: () => Promise<void>): void => {
-  chain = chain.then(step).catch(() => undefined);
+const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
+  const result = chain.then(step).catch(() => undefined);
+  chain = result;
+
+  return result;
 };
 
 const sendInOrder = async (
@@ -86,12 +91,14 @@ export const start = (apiUrl: string, apiKey: string): boolean => {
     return false;
   }
   collector = collectorUrl(apiUrl);
-  void fetchRemoteConfig(apiUrl, apiKey).then((config) => {
+  configRequest = fetchRemoteConfig(apiUrl, apiKey).then((config) => {
     remoteConfig = config;
     if (config.ignored) {
       heldEvents.length = 0;
     }
     flush();
+
+    return config;
   });
 
   return true;
@@ -113,6 +120,28 @@ export const denyConsent = (): void => {
     withdrawalPending = true;
     flush();
   }
+};
+
+export type TrackerIdentifiers = {
+  page_view_id: string;
+} & Partial<StorefrontVisitor>;
+
+export const identifiers = async (): Promise<TrackerIdentifiers> => {
+  const page_view_id = currentPageViewId();
+  if (configRequest === undefined || consent !== "granted") {
+    return { page_view_id };
+  }
+  const denialsAtRead = denials;
+  const config = await configRequest;
+  if (config.ignored) {
+    return { page_view_id };
+  }
+  const stillGranted = (): boolean => denials === denialsAtRead;
+  const identity = await enqueue(async () =>
+    stillGranted() ? readDialogIdentity() : undefined,
+  );
+
+  return stillGranted() ? { page_view_id, ...identity } : { page_view_id };
 };
 
 export const hold = (

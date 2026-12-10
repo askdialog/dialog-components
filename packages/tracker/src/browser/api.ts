@@ -13,6 +13,8 @@ import { currentContext, currentPage } from "./page.js";
 import { watchPageViews } from "./pageViews.js";
 import { denyConsent, grantConsent, hold, start } from "./tracker.js";
 
+export { identifiers, type TrackerIdentifiers } from "./tracker.js";
+
 export interface InitOptions {
   apiKey: string;
   pageViews?: boolean;

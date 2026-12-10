@@ -87,6 +87,7 @@ export const closePage = (): void => {
     document.cookie = `${name}=; path=/; max-age=0`;
   }
   sessionStorage.clear();
+  Reflect.deleteProperty(window, "__dialogPageView");
   Reflect.deleteProperty(window, "__dialogWindowId");
   document.documentElement.lang = "";
   history.replaceState(null, "", "/");

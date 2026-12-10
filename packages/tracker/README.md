@@ -22,6 +22,7 @@ track("add_to_cart", {
 - `init({ apiKey })` starts the tracker.
 - `consent(granted)` passes the shopper's consent. No event is sent and no cookie or storage is written before `consent(true)`: until then up to 50 events wait, each with the page it happened on, and leave in order on the grant. `consent(false)` drops them; after a grant on the same page, it also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab's id. The last call wins.
 - `track(name, params)` sends a GA4 commerce event (`view_item_list`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`) or a Dialog event, any name starting with `dialog_`, with its GA4 parameters. Any other name, `page_view` included, sends nothing and logs a console warning.
+- `await identifiers()` returns the event's `page_view_id` for the current page display. It changes when the URL changes. Before `init`, before consent, after `consent(false)` or on an ignored hostname, this is the only ID returned and the call writes nothing to cookies or storage. After `init` and `consent(true)`, it waits for the configuration before returning the available `dialog_visitor_id`, `dialog_session_id` and `window_id` used on storefront events. It creates missing identity cookies and extends the session as an event does. If the browser refuses the visitor cookie, only `page_view_id` is returned. If it blocks `sessionStorage`, `window_id` is omitted. The call never rejects.
 
 The tracker records a page view at startup and when a history navigation changes the URL. On navigation, `page_referrer` is the previous URL. Page views follow the same consent rules as other storefront events. Use `init({ apiKey, pageViews: false })` if another storefront producer, such as the Shopify web pixel, already sends them.
 
@@ -33,7 +34,7 @@ On `init`, the tracker loads the organization's configuration once per page. Up 
 
 ## Entries
 
-- `@askdialog/tracker` is the browser entry: `init`, `consent` and `track`.
+- `@askdialog/tracker` is the browser entry: `init`, `consent`, `track` and `identifiers`.
 - `@askdialog/tracker/core` runs where `window` and `document` do not exist, such as the Shopify web pixel's sandbox. It builds storefront events, sends them to the collector and keeps the visitor and session cookies through a `CookieJar` it is given.
 
 ## Core
