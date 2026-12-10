@@ -81,9 +81,9 @@ const flush = (): void => {
 };
 
 // The first init wins.
-export const start = (apiUrl: string, apiKey: string): void => {
+export const start = (apiUrl: string, apiKey: string): boolean => {
   if (collector !== undefined) {
-    return;
+    return false;
   }
   collector = collectorUrl(apiUrl);
   void fetchRemoteConfig(apiUrl, apiKey).then((config) => {
@@ -93,6 +93,8 @@ export const start = (apiUrl: string, apiKey: string): void => {
     }
     flush();
   });
+
+  return true;
 };
 
 export const grantConsent = (): void => {

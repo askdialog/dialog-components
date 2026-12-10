@@ -23,6 +23,10 @@ track("add_to_cart", {
 - `consent(granted)` passes the shopper's consent. No event is sent and no cookie or storage is written before `consent(true)`: until then up to 50 events wait, each with the page it happened on, and leave in order on the grant. `consent(false)` drops them; after a grant on the same page, it also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab's id. The last call wins.
 - `track(name, params)` sends a GA4 commerce event (`view_item_list`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`) or a Dialog event, any name starting with `dialog_`, with its GA4 parameters. Any other name, `page_view` included, sends nothing and logs a console warning.
 
+The tracker records a page view at startup and when a history navigation changes the URL. On navigation, `page_referrer` is the previous URL. Page views follow the same consent rules as other storefront events. Use `init({ apiKey, pageViews: false })` if another storefront producer, such as the Shopify web pixel, already sends them.
+
+Page views capture the title at the time of the URL change. If a router sets the title later, the event can carry the previous page's title.
+
 No call throws: an unknown event name, a `consent` value other than a boolean or an `init` without `apiKey` logs a warning; `params` that are not an object are sent as `{}`; and a browser that refuses Dialog's cookies only stops the events from being sent.
 
 On `init`, the tracker loads the organization's configuration once per page. Up to 50 events wait for it and include the organization slug when it is available. If the hostname is ignored in that configuration, the tracker sends no events and writes no cookies on that page.
