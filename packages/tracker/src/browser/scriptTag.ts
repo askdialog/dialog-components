@@ -5,6 +5,7 @@ import {
   type StorefrontSource,
   track,
   type TrackedEventName,
+  type TrackOptions,
 } from "../index.js";
 import { getTrackerInstance } from "./instance.js";
 
@@ -35,7 +36,7 @@ const handleCommand = (command: unknown): void => {
       track(
         command[1] as TrackedEventName,
         command[2] as Record<string, unknown> | undefined,
-        command[3] as StorefrontSource | undefined,
+        command[3] as StorefrontSource | TrackOptions | undefined,
       );
   }
 };

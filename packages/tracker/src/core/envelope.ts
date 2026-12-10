@@ -7,7 +7,7 @@ export const STOREFRONT_EVENT_TYPE_PREFIX = "com.dialog.storefront.";
 // The Shopify pixel reads the window id under this key; only the browser tracker creates it.
 export const WINDOW_ID_STORAGE_KEY = "_dialog_window_id";
 
-export const STOREFRONT_SOURCES = ["gtm", "sdk", "widget", "pixel"] as const;
+export const STOREFRONT_SOURCES = ["gtm", "sdk", "pixel"] as const;
 
 export type StorefrontSource = (typeof STOREFRONT_SOURCES)[number];
 

@@ -7,6 +7,12 @@ interface PageView {
   location: string;
 }
 
+export interface EventContext {
+  page: StorefrontPage;
+  page_view_id: string;
+  time: string;
+}
+
 // Shared on window with every Dialog script of the page.
 const sharedWindow = (): Window & { __dialogPageView?: PageView } => window;
 let localPageView: PageView | undefined;
@@ -17,7 +23,7 @@ const emptyToUndefined = (value: string | undefined): string | undefined =>
 const positiveOrUndefined = (size: number): number | undefined =>
   size > 0 ? size : undefined;
 
-export const currentPage = (): StorefrontPage => ({
+const currentPage = (): StorefrontPage => ({
   page_location: window.location.href,
   page_title: document.title,
   page_referrer: emptyToUndefined(document.referrer),
@@ -47,6 +53,12 @@ export const currentPageViewId = (): string => {
   }
 };
 
+export const captureEventContext = (): EventContext => ({
+  page: currentPage(),
+  page_view_id: currentPageViewId(),
+  time: new Date().toISOString(),
+});
+
 // IANA, e.g. Europe/Paris; Intl may be missing or broken in an old browser.
 const getTimezone = (): string | undefined => {
   try {
@@ -56,9 +68,11 @@ const getTimezone = (): string | undefined => {
   }
 };
 
-export const currentContext = (): StorefrontEventInput["context"] => ({
+export const currentContext = (
+  page_view_id: string,
+): StorefrontEventInput["context"] => ({
   shop_domain: window.location.hostname,
-  page_view_id: currentPageViewId(),
+  page_view_id,
   browser_language: emptyToUndefined(navigator.language),
   timezone: getTimezone(),
   screen_width: positiveOrUndefined(window.screen.width),

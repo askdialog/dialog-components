@@ -1,15 +1,15 @@
 import { collectorUrl, DEFAULT_API_URL } from "../core/collector.js";
-import {
-  createStorefrontEvent,
-  STOREFRONT_SOURCES,
-  type StorefrontSource,
-} from "../core/envelope.js";
+import { STOREFRONT_SOURCES, type StorefrontSource } from "../core/envelope.js";
 import {
   isTrackedEventName,
   type StorefrontEventName,
   type TrackedEventName,
 } from "../core/eventNames.js";
-import { currentContext, currentPage } from "./page.js";
+import {
+  captureEventContext,
+  currentContext,
+  type EventContext,
+} from "./page.js";
 import { watchPageViews } from "./pageViews.js";
 import { denyConsent, grantConsent, hold, start } from "./tracker.js";
 
@@ -22,6 +22,11 @@ export interface InitOptions {
   apiUrl?: string;
   // Undocumented: the producer of automatic page views.
   source?: StorefrontSource;
+}
+
+export interface TrackOptions {
+  source?: StorefrontSource;
+  eventContext?: EventContext;
 }
 
 const DEFAULT_SOURCE: StorefrontSource = "sdk";
@@ -65,15 +70,36 @@ const record = (
   name: StorefrontEventName,
   properties: Record<string, unknown>,
   source: StorefrontSource = DEFAULT_SOURCE,
+  eventContext?: EventContext,
 ): void => {
-  // Built now, so a held event keeps the page it happened on.
-  const event = createStorefrontEvent({
-    name,
-    properties,
-    page: currentPage(),
-    context: currentContext(),
-  });
-  hold(event, source);
+  const { page, page_view_id, time } = eventContext ?? captureEventContext();
+  const {
+    page_location,
+    page_title,
+    page_referrer,
+    viewport_width,
+    viewport_height,
+  } = page;
+  const pageFields = {
+    page_location,
+    page_title,
+    page_referrer,
+    viewport_width,
+    viewport_height,
+  };
+  hold(
+    {
+      name,
+      properties:
+        eventContext === undefined
+          ? properties
+          : { ...properties, ...pageFields },
+      page: pageFields,
+      context: currentContext(page_view_id),
+      time,
+    },
+    source,
+  );
 };
 
 export const init = (options: InitOptions): void => {
@@ -119,7 +145,7 @@ export const consent = (granted: boolean): void => {
 export const track = (
   name: TrackedEventName,
   params?: Record<string, unknown>,
-  source?: StorefrontSource,
+  sourceOrOptions?: StorefrontSource | TrackOptions,
 ): void => {
   try {
     const value: unknown = name;
@@ -130,7 +156,17 @@ export const track = (
 
       return;
     }
-    record(value, snapshot(params), isSource(source) ? source : DEFAULT_SOURCE);
+    const options: TrackOptions | undefined =
+      typeof sourceOrOptions === "string"
+        ? { source: sourceOrOptions }
+        : sourceOrOptions;
+    const source = options?.source;
+    record(
+      value,
+      snapshot(params),
+      isSource(source) ? source : DEFAULT_SOURCE,
+      options?.eventContext,
+    );
   } catch {
     // Never throws on the host page.
   }

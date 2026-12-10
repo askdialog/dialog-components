@@ -1,8 +1,9 @@
 import {
   attributeStorefrontEvent,
+  createStorefrontEvent,
+  type StorefrontEventInput,
   type StorefrontSource,
   type StorefrontVisitor,
-  type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
@@ -11,8 +12,12 @@ import { currentPageViewId } from "./page.js";
 // Consent may never come: hold a page's worth, not a session's.
 const MAX_HELD_EVENTS = 50;
 
+type BrowserEvent = Omit<StorefrontEventInput, "id" | "time"> & {
+  time: string;
+};
+
 interface HeldEvent {
-  event: UnattributedStorefrontEvent;
+  event: BrowserEvent;
   source: StorefrontSource;
 }
 
@@ -55,7 +60,11 @@ const sendInOrder = async (
     if (identity !== undefined) {
       void sendStorefrontEvent(
         url,
-        attributeStorefrontEvent(event, source, identity),
+        attributeStorefrontEvent(
+          createStorefrontEvent(event),
+          source,
+          identity,
+        ),
         apiKey,
       );
     }
@@ -118,10 +127,7 @@ export const identifiers = async (): Promise<TrackerIdentifiers> => {
   return stillGranted() ? { page_view_id, ...identity } : { page_view_id };
 };
 
-export const hold = (
-  event: UnattributedStorefrontEvent,
-  source: StorefrontSource,
-): void => {
+export const hold = (event: BrowserEvent, source: StorefrontSource): void => {
   if (consent === "denied" || heldEvents.length >= MAX_HELD_EVENTS) {
     return;
   }
