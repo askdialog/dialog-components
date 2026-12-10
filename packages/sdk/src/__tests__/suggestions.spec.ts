@@ -21,7 +21,7 @@ describe("loadSuggestions", () => {
     fetchMock.mockReset();
   });
 
-  it("calls the monolith route with the api key header", async () => {
+  it("calls the monolith route with the API key and page view ID", async () => {
     await loadSuggestions(apiKey, "fr", productId);
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -33,7 +33,10 @@ describe("loadSuggestions", () => {
       locale: "fr",
       productId,
     });
-    expect(init.headers).toEqual({ "x-dialog-api-key": apiKey });
+    expect(init.headers).toEqual({
+      "x-dialog-api-key": apiKey,
+      "dialog-page-view-id": expect.any(String),
+    });
   });
 
   it("returns the parsed body", async () => {

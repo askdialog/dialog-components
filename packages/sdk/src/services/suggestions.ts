@@ -1,8 +1,7 @@
-import { config } from "../config";
 import { Suggestion } from "../types/suggestion";
+import { fetchMonolith } from "./monolithFetch";
 
 const PRODUCT_QUESTIONS_PATH = "/public/product-page-questions";
-const API_KEY_HEADER = "x-dialog-api-key";
 
 export const loadSuggestions = async (
   apiKey: string,
@@ -10,19 +9,16 @@ export const loadSuggestions = async (
   productId: string,
   limit?: number,
 ): Promise<Suggestion> => {
-  const pagePath = window.location.pathname.split("?")[0];
+  const pagePath =
+    typeof window === "undefined" ? "/" : window.location.pathname;
   const query = new URLSearchParams({ pagePath, locale, productId });
   if (limit !== undefined) {
     query.set("limit", String(limit));
   }
 
-  const response = await fetch(
-    `${config.monolithApiUrl}${PRODUCT_QUESTIONS_PATH}?${query.toString()}`,
-    {
-      headers: {
-        [API_KEY_HEADER]: apiKey,
-      },
-    },
+  const response = await fetchMonolith(
+    apiKey,
+    `${PRODUCT_QUESTIONS_PATH}?${query.toString()}`,
   );
   const data = await response.json();
 

@@ -1,7 +1,5 @@
-import { config } from "../config";
+import { fetchMonolith } from "./monolithFetch";
 import { toSearchError } from "./searchError";
-
-const API_KEY_HEADER = "x-dialog-api-key";
 
 interface PostOptions {
   signal?: AbortSignal;
@@ -15,11 +13,10 @@ const post = async <TResponse>(
   body: unknown,
   signal: AbortSignal | undefined,
 ): Promise<TResponse> => {
-  const response = await fetch(`${config.monolithApiUrl}${path}`, {
+  const response = await fetchMonolith(apiKey, path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      [API_KEY_HEADER]: apiKey,
     },
     body: JSON.stringify(body),
     signal,
