@@ -19,7 +19,6 @@ interface HeldEvent {
 }
 
 let collector: string | undefined;
-let configRequest: Promise<RemoteConfig> | undefined;
 let remoteConfig: RemoteConfig | undefined;
 let consent: "pending" | "granted" | "denied" = "pending";
 let withdrawalPending = false;
@@ -91,14 +90,12 @@ export const start = (apiUrl: string, apiKey: string): boolean => {
     return false;
   }
   collector = collectorUrl(apiUrl);
-  configRequest = fetchRemoteConfig(apiUrl, apiKey).then((config) => {
+  void fetchRemoteConfig(apiUrl, apiKey).then((config) => {
     remoteConfig = config;
     if (config.ignored) {
       heldEvents.length = 0;
     }
     flush();
-
-    return config;
   });
 
   return true;
@@ -128,14 +125,10 @@ export type TrackerIdentifiers = {
 
 export const identifiers = async (): Promise<TrackerIdentifiers> => {
   const page_view_id = currentPageViewId();
-  if (configRequest === undefined || consent !== "granted") {
+  if (collector === undefined || consent !== "granted") {
     return { page_view_id };
   }
   const denialsAtRead = denials;
-  const config = await configRequest;
-  if (config.ignored) {
-    return { page_view_id };
-  }
   const stillGranted = (): boolean => denials === denialsAtRead;
   const identity = await enqueue(async () =>
     stillGranted() ? readDialogIdentity() : undefined,

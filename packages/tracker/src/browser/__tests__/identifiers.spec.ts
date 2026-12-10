@@ -94,11 +94,8 @@ it("leaves out the persistent identifiers when the visitor cookie is refused", a
   expect(sessionStorage.length).toBe(0);
 });
 
-it("returns only the in-memory page view id when config marks the hostname as ignored", async () => {
+it("returns consented identifiers while config is pending and after it marks the hostname as ignored", async () => {
   const { consent, identifiers, init } = page.tracker;
-  const initialIds = await identifiers();
-  const writeCookie = vi.spyOn(Document.prototype, "cookie", "set");
-  const writeStorage = vi.spyOn(Storage.prototype, "setItem");
   let answerConfig = () => {};
   const config = new Promise((resolve) => {
     answerConfig = () =>
@@ -109,15 +106,20 @@ it("returns only the in-memory page view id when config marks the hostname as ig
   consent(true);
 
   const ids = identifiers();
+  const resolved = vi.fn();
+  void ids.then(resolved);
   await settle();
-  expect(writeCookie).not.toHaveBeenCalled();
-  expect(writeStorage).not.toHaveBeenCalled();
+
+  expect(resolved).toHaveBeenCalledExactlyOnceWith({
+    page_view_id: expect.any(String),
+    dialog_visitor_id: expect.any(String),
+    dialog_session_id: expect.any(String),
+    window_id: expect.any(String),
+  });
 
   answerConfig();
-  await expect(ids).resolves.toStrictEqual(initialIds);
-  await expect(identifiers()).resolves.toStrictEqual(initialIds);
-  expect(writeCookie).not.toHaveBeenCalled();
-  expect(writeStorage).not.toHaveBeenCalled();
+  await settle();
+  await expect(identifiers()).resolves.toStrictEqual(await ids);
 });
 
 it("leaves out the window id when session storage throws", async () => {
