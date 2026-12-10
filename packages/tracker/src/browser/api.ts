@@ -11,6 +11,8 @@ import {
 import { currentContext, currentPage } from "./page.js";
 import { denyConsent, grantConsent, hold, start } from "./tracker.js";
 
+export { identifiers, type TrackerIdentifiers } from "./tracker.js";
+
 export interface InitOptions {
   apiKey: string;
   // Undocumented: another API origin, for staging or a local stack.

@@ -2,10 +2,14 @@ import { uuidv7 } from "uuidv7";
 
 import type { StorefrontEventInput, StorefrontPage } from "../core/envelope.js";
 
+interface PageView {
+  id: string;
+  location: string;
+}
+
 // Shared on window with every Dialog script of the page.
-const sharedWindow = (): Window & {
-  __dialogPageView?: { id: string; location: string };
-} => window;
+const sharedWindow = (): Window & { __dialogPageView?: PageView } => window;
+let localPageView: PageView | undefined;
 
 const emptyToUndefined = (value: string | undefined): string | undefined =>
   value === "" ? undefined : value;
@@ -22,16 +26,25 @@ export const currentPage = (): StorefrontPage => ({
 });
 
 // A new URL is a new display, as for page_view.
-const currentPageViewId = (): string => {
-  const location = window.location.href;
-  const pageView = sharedWindow().__dialogPageView;
-  if (pageView?.location === location) {
-    return pageView.id;
-  }
-  const id = uuidv7();
-  sharedWindow().__dialogPageView = { id, location };
+export const currentPageViewId = (): string => {
+  let location = "";
+  try {
+    location = window.location.href;
+    const pageView = sharedWindow().__dialogPageView;
+    if (pageView?.location === location) {
+      return pageView.id;
+    }
+    const id = uuidv7();
+    sharedWindow().__dialogPageView = { id, location };
 
-  return id;
+    return id;
+  } catch {
+    if (localPageView?.location !== location) {
+      localPageView = { id: uuidv7(), location };
+    }
+
+    return localPageView.id;
+  }
 };
 
 // IANA, e.g. Europe/Paris; Intl may be missing or broken in an old browser.
