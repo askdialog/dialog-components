@@ -26,7 +26,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@askdialog/dialog-sdk": "^3.11.0",
+    "@askdialog/dialog-sdk": "^3.14.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -34,7 +34,7 @@
     "@askdialog/dialog-sdk": "workspace:*",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "vitest": "^3.0.0"
+    "vitest": "^4.1.12"
   },
   "author": "Dialog",
   "publishConfig": {
