@@ -1,4 +1,10 @@
 /* eslint-disable max-lines */
+import {
+  init as initTracker,
+  consent as setTrackerConsent,
+  type TrackedEventName,
+  track as trackStorefrontEvent,
+} from "@askdialog/tracker";
 import { uuidv7 } from "uuidv7";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
@@ -40,6 +46,7 @@ import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
 import { config } from "./config";
+import { pushDialogEvent } from "./events/dialogLayer";
 import { AssistantEvent } from "./types/assistantEvent";
 import { exposeSdkOnWindowDialog } from "./windowAudit";
 export class Dialog {
@@ -70,6 +77,7 @@ export class Dialog {
     ignoreOneTrustAutoBlock,
     disableAddToCart,
     analyticsConsent,
+    pageViews,
     product,
   }: DialogConstructor) {
     this._apiKey = apiKey;
@@ -92,6 +100,7 @@ export class Dialog {
     this._theme = { ...defaultTheme, ...theme };
     this._userId = this._createOrRetrieveUserId(userId);
     this._eventsHandler = new EventsHandler(locale, userId);
+    initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
     exposeSdkOnWindowDialog(this, Dialog.VERSION);
     this._loadAssistant();
   }
@@ -335,6 +344,22 @@ export class Dialog {
     }
 
     return callbacks as DialogCallbacks & Required<Pick<DialogCallbacks, K>>;
+  }
+
+  /** Pass the shopper's current consent for storefront tracking. */
+  public consent(granted: boolean): void {
+    setTrackerConsent(granted);
+  }
+
+  /** Send a GA4 commerce event or pass a `dialog_*` event to the widget. */
+  public track(name: TrackedEventName, params?: Record<string, unknown>): void {
+    if (typeof name === "string" && name.startsWith("dialog_")) {
+      pushDialogEvent(name, params);
+
+      return;
+    }
+
+    trackStorefrontEvent(name, params, "sdk");
   }
 
   public registerAddToCartEvent(input: AddToCartInput): void {

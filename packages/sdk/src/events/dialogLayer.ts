@@ -38,9 +38,14 @@ type DialogEventArguments =
   // The legacy events were never typed: their callers pass any object.
   | [event: LegacyDialogEventName, properties: object];
 
-/** Push one Dialog event onto `window.dialogLayer`, for the widget to send. */
-export const trackDialogEvent = (
-  ...[event, properties]: DialogEventArguments
+export const pushDialogEvent = (
+  event: string,
+  properties: object = {},
 ): void => {
   getDialogLayer().push({ ...properties, event });
 };
+
+/** Push one Dialog event onto `window.dialogLayer`, for the widget to send. */
+export const trackDialogEvent = (
+  ...[event, properties]: DialogEventArguments
+): void => pushDialogEvent(event, properties);
