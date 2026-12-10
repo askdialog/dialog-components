@@ -5,7 +5,7 @@ import { sendStorefrontEvent } from "../sender.js";
 const event = () => ({
   specversion: "1.0" as const,
   id: "sh-0f1e2d3c",
-  source: "pixel",
+  source: "pixel" as const,
   type: "com.dialog.storefront.page_view" as const,
   time: "2026-10-08T10:00:00.000Z",
   data: {

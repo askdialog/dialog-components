@@ -29,8 +29,9 @@
   },
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "pnpm run clean && tsc -p tsconfig.build.json && pnpm run build:cjs",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json && pnpm run build:cjs && pnpm run build:bundle:iife",
     "build:cjs": "node scripts/build-cjs.mjs",
+    "build:bundle:iife": "esbuild src/browser/scriptTag.ts --bundle --platform=browser --target=es2022 --format=iife --minify --outfile=dist/tracker.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
@@ -51,6 +52,7 @@
     "uuidv7": "^1.0.2"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "eslint-import-resolver-typescript": "^4.4.4",
     "eslint-plugin-import": "^2.32.0",
     "jsdom": "^26.1.0",

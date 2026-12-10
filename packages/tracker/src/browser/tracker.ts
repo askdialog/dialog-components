@@ -1,0 +1,130 @@
+import {
+  attributeStorefrontEvent,
+  type StorefrontSource,
+  type StorefrontVisitor,
+  type UnattributedStorefrontEvent,
+} from "../core/envelope.js";
+import { sendStorefrontEvent } from "../core/sender.js";
+import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
+import { currentPageViewId } from "./page.js";
+
+// Consent may never come: hold a page's worth, not a session's.
+const MAX_HELD_EVENTS = 50;
+
+interface HeldEvent {
+  event: UnattributedStorefrontEvent;
+  source: StorefrontSource;
+}
+
+interface Collector {
+  url: string;
+  apiKey: string;
+}
+
+let collector: Collector | undefined;
+let consent: "pending" | "granted" | "denied" = "pending";
+// Counts the denials, so a chain started before one stops.
+let denials = 0;
+const heldEvents: HeldEvent[] = [];
+
+// Events leave in order, and withdrawals delete cookies after any read in flight.
+let chain: Promise<unknown> = Promise.resolve();
+
+const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
+  const result = chain.then(step).catch(() => undefined);
+  chain = result;
+
+  return result;
+};
+
+const sendInOrder = async (
+  { url, apiKey }: Collector,
+  events: HeldEvent[],
+  denialsAtFlush: number,
+): Promise<void> => {
+  const granted = (): boolean =>
+    consent === "granted" && denials === denialsAtFlush;
+  for (const { event, source } of events) {
+    // No stored cookie (refused, or unreadable), no event; the next ones go on.
+    const identity = granted()
+      ? await readDialogIdentity().catch(() => undefined)
+      : undefined;
+    if (!granted()) {
+      return;
+    }
+    if (identity !== undefined) {
+      void sendStorefrontEvent(
+        url,
+        attributeStorefrontEvent(event, source, identity),
+        apiKey,
+      );
+    }
+  }
+};
+
+const flush = (): void => {
+  const destination = collector;
+  if (destination === undefined || consent !== "granted") {
+    return;
+  }
+  const events = heldEvents.splice(0);
+  const denialsAtFlush = denials;
+  enqueue(() => sendInOrder(destination, events, denialsAtFlush));
+};
+
+// The first init wins.
+export const start = (url: string, apiKey: string): boolean => {
+  if (collector !== undefined) {
+    return false;
+  }
+  collector = { url, apiKey };
+  flush();
+
+  return true;
+};
+
+export const grantConsent = (): void => {
+  consent = "granted";
+  flush();
+};
+
+// A banner often reports its default denial before restoring the shopper's choice:
+// only a withdrawal after a grant deletes the identifiers.
+export const denyConsent = (): void => {
+  const withdrawn = consent === "granted";
+  consent = "denied";
+  denials += 1;
+  heldEvents.length = 0;
+  if (withdrawn) {
+    enqueue(forgetDialogIdentity);
+  }
+};
+
+export type TrackerIdentifiers = {
+  page_view_id: string;
+} & Partial<StorefrontVisitor>;
+
+export const identifiers = async (): Promise<TrackerIdentifiers> => {
+  const page_view_id = currentPageViewId();
+  if (collector === undefined || consent !== "granted") {
+    return { page_view_id };
+  }
+  const denialsAtRead = denials;
+  const stillGranted = (): boolean => denials === denialsAtRead;
+  const identity = await enqueue(async () =>
+    stillGranted() ? readDialogIdentity() : undefined,
+  );
+
+  return stillGranted() ? { page_view_id, ...identity } : { page_view_id };
+};
+
+export const hold = (
+  event: UnattributedStorefrontEvent,
+  source: StorefrontSource,
+): void => {
+  if (consent === "denied" || heldEvents.length >= MAX_HELD_EVENTS) {
+    return;
+  }
+  heldEvents.push({ event, source });
+  flush();
+};

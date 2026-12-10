@@ -129,6 +129,7 @@ const handleClick = (
     selectedVariantId: props.selectedVariantId,
     question: question.question,
     fromQuestionSuggestion: true,
+    ...(question.id != null ? { productQuestionId: question.id } : {}),
   });
 };
 </script>
