@@ -346,12 +346,10 @@ export class Dialog {
     return callbacks as DialogCallbacks & Required<Pick<DialogCallbacks, K>>;
   }
 
-  /** Pass the shopper's current consent for storefront tracking. */
   public consent(granted: boolean): void {
     setTrackerConsent(granted);
   }
 
-  /** Send a GA4 commerce event or pass a `dialog_*` event to the widget. */
   public track(name: TrackedEventName, params?: Record<string, unknown>): void {
     if (typeof name === "string" && name.startsWith("dialog_")) {
       pushDialogEvent(name, params);
