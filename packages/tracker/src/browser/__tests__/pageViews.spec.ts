@@ -58,9 +58,23 @@ it("counts the initial page and each distinct URL, including back navigation", a
     ["page_view", `${origin}/products?sort=price`, `${origin}/products`],
     ["page_view", `${origin}/`, `${origin}/products?sort=price`],
   ]);
+  expect(page.sentEvents().every(({ source }) => source === "sdk")).toBe(true);
   for (const [, request] of page.fetch.mock.calls) {
     expect(request.headers).toHaveProperty("x-dialog-api-key", "key");
   }
+});
+
+it("warns and uses the SDK source when init receives an invalid source", async () => {
+  page = await observePage();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  page.tracker.init({ apiKey: "key", source: "unknown" as never });
+  page.tracker.consent(true);
+  await settle();
+
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("source"));
+  expect(page.sentEvents()).toMatchObject([
+    { type: "com.dialog.storefront.page_view", source: "sdk" },
+  ]);
 });
 
 it("holds page views in order with other events and keeps their original URLs", async () => {

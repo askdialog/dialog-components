@@ -48,15 +48,15 @@ it("replays commands in order, preserves the widget's entries and attributes eac
 });
 
 it.each(["npm", "script tag"])(
-  "shares events, consent and the first API key across copies when the %s starts first",
+  "shares events and consent and keeps the first API key and page-view source when the %s starts first",
   async (first) => {
     const page = await openPage();
     const npmKey = "npm-key";
     const scriptKey = "script-key";
-    const layer: unknown[] = [["init", { apiKey: scriptKey }]];
+    const layer: unknown[] = [["init", { apiKey: scriptKey, source: "gtm" }]];
     Reflect.set(window, "dialogLayer", layer);
     if (first === "npm") {
-      page.tracker.init({ apiKey: npmKey });
+      page.tracker.init({ apiKey: npmKey, source: "widget" });
     }
 
     vi.resetModules();
@@ -66,7 +66,7 @@ it.each(["npm", "script tag"])(
     await import("../scriptTag.js");
     expect(layer.push).toBe(push);
     const second = await import("../../index.js");
-    second.init({ apiKey: "second-key" });
+    second.init({ apiKey: "second-key", source: "pixel" });
 
     const beforeConsent = await page.tracker.identifiers();
     expect(beforeConsent).toEqual({ page_view_id: expect.any(String) });
@@ -85,12 +85,13 @@ it.each(["npm", "script tag"])(
     second.track("dialog_product_question_clicked");
     history.pushState(null, "", "/checkout");
     await settle();
+    const firstSource = first === "npm" ? "widget" : "gtm";
     expect(page.sentEvents().map(({ type, source }) => [type, source])).toEqual(
       [
-        ["com.dialog.storefront.page_view", "sdk"],
+        ["com.dialog.storefront.page_view", firstSource],
         ["com.dialog.storefront.view_cart", "gtm"],
         ["com.dialog.storefront.dialog_product_question_clicked", "sdk"],
-        ["com.dialog.storefront.page_view", "sdk"],
+        ["com.dialog.storefront.page_view", firstSource],
       ],
     );
     const firstKey = first === "npm" ? npmKey : scriptKey;
