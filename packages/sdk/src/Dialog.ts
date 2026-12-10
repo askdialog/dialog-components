@@ -1,4 +1,10 @@
 /* eslint-disable max-lines */
+import {
+  init as initTracker,
+  consent as setTrackerConsent,
+  type TrackedEventName,
+  track as trackStorefrontEvent,
+} from "@askdialog/tracker";
 import { uuidv7 } from "uuidv7";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
@@ -40,8 +46,25 @@ import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
 import { config } from "./config";
+import { pushDialogEvent } from "./events/dialogLayer";
 import { AssistantEvent } from "./types/assistantEvent";
 import { exposeSdkOnWindowDialog } from "./windowAudit";
+
+const deprecationWarnings = Symbol.for(
+  "@askdialog/dialog-sdk/deprecation-warnings",
+);
+
+const warnDeprecatedOnce = (name: string, guidance: string): void => {
+  const page: Window & { [deprecationWarnings]?: Set<string> } = window;
+  const warnings = (page[deprecationWarnings] ??= new Set());
+  if (warnings.has(name)) {
+    return;
+  }
+
+  warnings.add(name);
+  console.warn(`Dialog: ${name} is deprecated. ${guidance}`);
+};
+
 export class Dialog {
   public static readonly VERSION = packageJson.version;
 
@@ -70,6 +93,7 @@ export class Dialog {
     ignoreOneTrustAutoBlock,
     disableAddToCart,
     analyticsConsent,
+    pageViews,
     product,
   }: DialogConstructor) {
     this._apiKey = apiKey;
@@ -92,6 +116,14 @@ export class Dialog {
     this._theme = { ...defaultTheme, ...theme };
     this._userId = this._createOrRetrieveUserId(userId);
     this._eventsHandler = new EventsHandler(locale, userId);
+    initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
+    if (analyticsConsent === "granted") {
+      warnDeprecatedOnce(
+        "analyticsConsent",
+        "Use consent() for storefront tracking. Keep analyticsConsent: 'granted' if the widget relies on it for consent.",
+      );
+      setTrackerConsent(true);
+    }
     exposeSdkOnWindowDialog(this, Dialog.VERSION);
     this._loadAssistant();
   }
@@ -281,7 +313,7 @@ export class Dialog {
     if (this._isCartWriteDisabled("addToCart")) return;
 
     await this._getCallbacksOrThrow("addToCart").addToCart(input);
-    this.registerAddToCartEvent(input);
+    this._emitAddToCartEvent(input);
 
     return;
   }
@@ -337,18 +369,62 @@ export class Dialog {
     return callbacks as DialogCallbacks & Required<Pick<DialogCallbacks, K>>;
   }
 
+  public consent(granted: boolean): void {
+    setTrackerConsent(granted);
+  }
+
+  public track(name: TrackedEventName, params?: Record<string, unknown>): void {
+    if (typeof name === "string" && name.startsWith("dialog_")) {
+      pushDialogEvent(name, params);
+
+      return;
+    }
+
+    trackStorefrontEvent(name, params, "sdk");
+  }
+
+  /** @deprecated Use `track('add_to_cart')` instead. */
   public registerAddToCartEvent(input: AddToCartInput): void {
+    warnDeprecatedOnce(
+      "registerAddToCartEvent",
+      "Use track('add_to_cart') instead.",
+    );
+    this._emitAddToCartEvent(input);
+
+    const priceText = String(input.price ?? "").trim();
+    const price = priceText === "" ? NaN : Number(priceText);
+    this.track("add_to_cart", {
+      currency: input.currency,
+      items: [
+        {
+          item_id: input.productId,
+          item_variant: input.variantId,
+          item_name: input.productTitle,
+          quantity: input.quantity,
+          price: Number.isFinite(price) ? price : undefined,
+        },
+      ],
+    });
+  }
+
+  private _emitAddToCartEvent(input: AddToCartInput): void {
     this._eventsHandler.emitExternalEvent(DialogEvents.TRACK_ADD_TO_CART, {
       userId: this._userId,
       ...input,
     });
   }
 
-  // Call once per completed order; `orderValue` supplies the revenue total.
-  // The deprecated per-item payload remains accepted but has no order total.
+  /**
+   * Call once per completed order with its `orderValue`.
+   * @deprecated Use `track('purchase')` instead.
+   */
   public registerSubmitCheckoutEvent(
     params: SubmitCheckoutParams | LegacyCheckoutParams,
   ): void {
+    warnDeprecatedOnce(
+      "registerSubmitCheckoutEvent",
+      "Use track('purchase') instead.",
+    );
     if ("orderValue" in params) {
       this._eventsHandler.emitExternalEvent(
         DialogEvents.TRACK_SUBMIT_CHECKOUT,
@@ -360,6 +436,17 @@ export class Dialog {
           items: params.items,
         },
       );
+      this.track("purchase", {
+        transaction_id: params.transactionId,
+        value: params.orderValue,
+        currency: params.currency,
+        items: params.items?.map((item) => ({
+          item_id: item.productId,
+          item_variant: item.variantId,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+      });
 
       return;
     }

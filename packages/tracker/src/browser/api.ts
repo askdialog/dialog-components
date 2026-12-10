@@ -20,6 +20,8 @@ export interface InitOptions {
   pageViews?: boolean;
   // Undocumented: another API origin, for staging or a local stack.
   apiUrl?: string;
+  // Undocumented: the producer of automatic page views.
+  source?: StorefrontSource;
 }
 
 const DEFAULT_SOURCE: StorefrontSource = "sdk";
@@ -48,6 +50,17 @@ const snapshot = (params: unknown): Record<string, unknown> =>
 const isSource = (value: unknown): value is StorefrontSource =>
   (STOREFRONT_SOURCES as readonly unknown[]).includes(value);
 
+const readPageViewSource = (value: unknown): StorefrontSource | undefined => {
+  if (isSource(value)) {
+    return value;
+  }
+  if (value !== undefined) {
+    warn(`init source must be one of ${STOREFRONT_SOURCES.join(", ")}.`);
+  }
+
+  return undefined;
+};
+
 const record = (
   name: StorefrontEventName,
   properties: Record<string, unknown>,
@@ -65,17 +78,22 @@ const record = (
 
 export const init = (options: InitOptions): void => {
   try {
-    const { apiKey, apiUrl, pageViews } = isRecord(options) ? options : {};
+    const { apiKey, apiUrl, pageViews, source } = isRecord(options)
+      ? options
+      : {};
     if (!isNonEmptyString(apiKey)) {
       warn("init takes { apiKey }.");
 
       return;
     }
+    const pageViewSource = readPageViewSource(source);
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
     );
     if (start(url, apiKey) && pageViews !== false) {
-      watchPageViews((properties) => record("page_view", properties));
+      watchPageViews((properties) =>
+        record("page_view", properties, pageViewSource),
+      );
     }
   } catch {
     // Never throws on the host page.

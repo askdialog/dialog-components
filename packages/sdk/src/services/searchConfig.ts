@@ -1,11 +1,10 @@
-import { config } from "../config";
 import { FilterableAttribute, SearchConfig } from "../search/types";
 import { isRecord } from "../utils/isRecord";
 import { readSearchAppearance } from "../utils/searchAppearance";
+import { fetchMonolith } from "./monolithFetch";
 import { toSearchError } from "./searchError";
 
 const SEARCH_CONFIG_PATH = "/public/search/config";
-const API_KEY_HEADER = "x-dialog-api-key";
 
 const ATTRIBUTE_TYPES: ReadonlySet<unknown> = new Set<
   FilterableAttribute["type"]
@@ -42,9 +41,10 @@ export const loadSearchConfig = async (
   signal?: AbortSignal,
 ): Promise<SearchConfig> => {
   const query = new URLSearchParams({ language });
-  const response = await fetch(
-    `${config.monolithApiUrl}${SEARCH_CONFIG_PATH}?${query.toString()}`,
-    { headers: { [API_KEY_HEADER]: apiKey }, signal },
+  const response = await fetchMonolith(
+    apiKey,
+    `${SEARCH_CONFIG_PATH}?${query.toString()}`,
+    { signal },
   );
   if (!response.ok) {
     throw await toSearchError(response);

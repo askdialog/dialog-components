@@ -66,7 +66,12 @@ export interface DialogConstructor {
    * Product links and recommendation browsing are unaffected.
    */
   disableAddToCart?: boolean;
+  /**
+   * @deprecated Use `consent()` for storefront tracking.
+   * The widget still reads this option for consent.
+   */
   analyticsConsent?: AnalyticsConsent;
+  pageViews?: boolean;
   /**
    * The product of the page the SDK is instantiated on, when it is a product
    * page. The assistant uses it as the conversation's product context for
