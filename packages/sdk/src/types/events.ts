@@ -23,6 +23,7 @@ export interface GenericQuestionPayload {
 }
 export interface ProductQuestionPayload extends GenericQuestionPayload {
   answer?: string;
+  productQuestionId?: string;
   productId: string;
   productTitle: string;
   fromQuestionSuggestion?: boolean;
@@ -138,9 +139,8 @@ export interface TrackEventPayload extends AddToCartProductDetails {
   sellingPlanId?: string;
 }
 
-// A single line of a completed order. Optional, for product-level attribution
-// only — revenue is computed from the order-level `orderValue`, never summed
-// from these lines.
+// Optional order line for product-level attribution. Revenue comes from the
+// order's `orderValue`.
 export interface CheckoutLineItem {
   productId: string;
   variantId?: string;
