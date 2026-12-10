@@ -1,4 +1,3 @@
-import { collectorUrl } from "../core/collector.js";
 import {
   attributeStorefrontEvent,
   type StorefrontSource,
@@ -8,9 +7,8 @@ import {
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
 import { currentPageViewId } from "./page.js";
-import { fetchRemoteConfig, type RemoteConfig } from "./remoteConfig.js";
 
-// Bound the queue while waiting for consent or remote config.
+// Consent may never come: hold a page's worth, not a session's.
 const MAX_HELD_EVENTS = 50;
 
 interface HeldEvent {
@@ -18,8 +16,12 @@ interface HeldEvent {
   source: StorefrontSource;
 }
 
-let collector: string | undefined;
-let remoteConfig: RemoteConfig | undefined;
+interface Collector {
+  url: string;
+  apiKey: string;
+}
+
+let collector: Collector | undefined;
 let consent: "pending" | "granted" | "denied" = "pending";
 // Counts the denials, so a chain started before one stops.
 let denials = 0;
@@ -36,10 +38,9 @@ const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
 };
 
 const sendInOrder = async (
-  url: string,
+  { url, apiKey }: Collector,
   events: HeldEvent[],
   denialsAtFlush: number,
-  organizationSlug: string | undefined,
 ): Promise<void> => {
   const granted = (): boolean =>
     consent === "granted" && denials === denialsAtFlush;
@@ -54,43 +55,30 @@ const sendInOrder = async (
     if (identity !== undefined) {
       void sendStorefrontEvent(
         url,
-        attributeStorefrontEvent(event, source, {
-          ...identity,
-          organization_slug: organizationSlug,
-        }),
+        attributeStorefrontEvent(event, source, identity),
+        apiKey,
       );
     }
   }
 };
 
 const flush = (): void => {
-  const url = collector;
-  const config = remoteConfig;
-  if (
-    url === undefined ||
-    config === undefined ||
-    consent !== "granted" ||
-    heldEvents.length === 0
-  ) {
+  const destination = collector;
+  if (destination === undefined || consent !== "granted") {
     return;
   }
   const events = heldEvents.splice(0);
   const denialsAtFlush = denials;
-  enqueue(() =>
-    sendInOrder(url, events, denialsAtFlush, config.organizationSlug),
-  );
+  enqueue(() => sendInOrder(destination, events, denialsAtFlush));
 };
 
 // The first init wins.
-export const start = (apiUrl: string, apiKey: string): boolean => {
+export const start = (url: string, apiKey: string): boolean => {
   if (collector !== undefined) {
     return false;
   }
-  collector = collectorUrl(apiUrl);
-  void fetchRemoteConfig(apiUrl, apiKey).then((config) => {
-    remoteConfig = config;
-    flush();
-  });
+  collector = { url, apiKey };
+  flush();
 
   return true;
 };

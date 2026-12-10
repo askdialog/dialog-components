@@ -1,4 +1,4 @@
-import { DEFAULT_API_URL } from "../core/collector.js";
+import { collectorUrl, DEFAULT_API_URL } from "../core/collector.js";
 import {
   createStorefrontEvent,
   STOREFRONT_SOURCES,
@@ -71,7 +71,9 @@ export const init = (options: InitOptions): void => {
 
       return;
     }
-    const url = isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL;
+    const url = collectorUrl(
+      isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
+    );
     if (start(url, apiKey) && pageViews !== false) {
       watchPageViews((properties) => record("page_view", properties));
     }

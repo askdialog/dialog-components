@@ -29,7 +29,7 @@ describe("consent", () => {
     }
     await settle();
 
-    expect(page.collectorRequests()).toHaveLength(0);
+    expect(page.fetch).not.toHaveBeenCalled();
     expect(document.cookie).toBe("");
     expect(sessionStorage.length).toBe(0);
 
@@ -79,7 +79,7 @@ describe("consent", () => {
     page.tracker.consent(true);
     await settle();
 
-    expect(page.collectorRequests()).toHaveLength(0);
+    expect(page.fetch).not.toHaveBeenCalled();
     expect(readCookie(VISITOR_COOKIE)).toBe("visitor-1");
   });
 

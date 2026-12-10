@@ -94,42 +94,6 @@ it("leaves out the persistent identifiers when the visitor cookie is refused", a
   expect(sessionStorage.length).toBe(0);
 });
 
-it("returns consented identifiers while config is pending and after it marks the hostname as ignored", async () => {
-  const { consent, identifiers, init } = page.tracker;
-  let answerConfig = () => {};
-  const config = new Promise((resolve) => {
-    answerConfig = () =>
-      resolve({ gtmInstall: { ignoredHostnames: ["localhost"] } });
-  });
-  page.fetch.mockResolvedValueOnce({ ok: true, json: () => config });
-  init({ apiKey: "key", pageViews: false });
-  consent(true);
-
-  const ids = identifiers();
-  const resolved = vi.fn();
-  void ids.then(resolved);
-  await settle();
-
-  expect(resolved).toHaveBeenCalledExactlyOnceWith({
-    page_view_id: expect.any(String),
-    dialog_visitor_id: expect.any(String),
-    dialog_session_id: expect.any(String),
-    window_id: expect.any(String),
-  });
-
-  answerConfig();
-  await settle();
-  await expect(identifiers()).resolves.toStrictEqual(await ids);
-
-  consent(false);
-  await settle();
-  await expect(identifiers()).resolves.toStrictEqual({
-    page_view_id: (await ids).page_view_id,
-  });
-  expect(document.cookie).toBe("");
-  expect(sessionStorage.length).toBe(0);
-});
-
 it("leaves out the window id when session storage throws", async () => {
   const { consent, identifiers, init } = page.tracker;
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
@@ -160,7 +124,6 @@ it("resolves when reading cookies throws", async () => {
 
 it("discards an in-flight read when consent is withdrawn and granted again", async () => {
   const { consent, identifiers, init } = page.tracker;
-  page.fetch.mockImplementationOnce(() => new Promise(() => {}));
   refuseCookies((cookie) => {
     if (
       cookie.startsWith(`${VISITOR_COOKIE}=`) &&

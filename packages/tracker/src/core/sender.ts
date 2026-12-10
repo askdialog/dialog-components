@@ -10,6 +10,7 @@ const RETRY_JITTER_MS = 1000;
 
 interface Batch {
   url: string;
+  apiKey?: string;
   events: string[];
   bytes: number;
   retries: number;
@@ -31,7 +32,12 @@ const post = async (batch: Batch): Promise<number> => {
   const reserved = keepaliveBytes(batch);
   pendingKeepaliveBytes += reserved;
   const body = `[${batch.events.join(",")}]`;
-  const headers = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (batch.apiKey !== undefined) {
+    headers["x-dialog-api-key"] = batch.apiKey;
+  }
 
   return fetch(batch.url, {
     method: "POST",
@@ -102,6 +108,7 @@ const watchPage = (): void => {
 export const sendStorefrontEvent = async (
   url: string,
   event: StorefrontEvent,
+  apiKey?: string,
 ): Promise<void> => {
   let serialised: string;
   try {
@@ -115,13 +122,18 @@ export const sendStorefrontEvent = async (
   const bytes = new TextEncoder().encode(serialised).length + 1;
   await new Promise<void>((settle) => {
     const last = queue.at(-1);
-    if (last?.url === url && last.bytes + bytes < MAX_KEEPALIVE_BYTES) {
+    if (
+      last?.url === url &&
+      last.apiKey === apiKey &&
+      last.bytes + bytes < MAX_KEEPALIVE_BYTES
+    ) {
       last.events.push(serialised);
       last.bytes += bytes;
       last.settles.push(settle);
     } else {
       queue.push({
         url,
+        apiKey,
         events: [serialised],
         bytes: bytes + 1,
         retries: 0,

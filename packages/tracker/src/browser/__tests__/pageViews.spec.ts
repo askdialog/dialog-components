@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 
-import {
-  closePage,
-  openPage,
-  readCookie,
-  SESSION_COOKIE,
-  settle,
-  VISITOR_COOKIE,
-} from "./trackerPage.js";
+import { closePage, openPage, settle } from "./trackerPage.js";
 
 const { pushState, replaceState } = history;
 const origin = window.location.origin;
@@ -65,6 +58,9 @@ it("counts the initial page and each distinct URL, including back navigation", a
     ["page_view", `${origin}/products?sort=price`, `${origin}/products`],
     ["page_view", `${origin}/`, `${origin}/products?sort=price`],
   ]);
+  for (const [, request] of page.fetch.mock.calls) {
+    expect(request.headers).toHaveProperty("x-dialog-api-key", "key");
+  }
 });
 
 it("holds page views in order with other events and keeps their original URLs", async () => {
@@ -73,7 +69,7 @@ it("holds page views in order with other events and keeps their original URLs", 
   page.tracker.track("view_cart");
   history.pushState(null, "", "/checkout");
   await settle();
-  expect(page.collectorRequests()).toHaveLength(0);
+  expect(page.fetch).not.toHaveBeenCalled();
 
   page.tracker.consent(true);
   await settle();
@@ -97,38 +93,4 @@ it("keeps automatic page views off when the first init disables them", async () 
   expect(page.views()).toEqual([
     ["view_cart", `${origin}/checkout`, undefined],
   ]);
-});
-
-it("sends held events and page views when config lists the hostname as ignored", async () => {
-  page = await observePage();
-  page.fetch.mockResolvedValueOnce({
-    ok: true,
-    json: () => ({
-      organizationSlug: "acme",
-      gtmInstall: { ignoredHostnames: ["localhost"] },
-    }),
-  });
-
-  page.tracker.consent(true);
-  page.tracker.track("view_item");
-  page.tracker.init({ apiKey: "key" });
-  page.tracker.track("add_to_cart");
-  await settle();
-
-  history.pushState(null, "", "/checkout");
-  page.tracker.track("view_cart");
-  await settle();
-
-  expect(page.views()).toEqual([
-    ["view_item", `${origin}/`, undefined],
-    ["page_view", `${origin}/`, undefined],
-    ["add_to_cart", `${origin}/`, undefined],
-    ["page_view", `${origin}/checkout`, `${origin}/`],
-    ["view_cart", `${origin}/checkout`, undefined],
-  ]);
-  expect(readCookie(VISITOR_COOKIE)).toBeDefined();
-  expect(readCookie(SESSION_COOKIE)).toBeDefined();
-  expect(
-    page.sentEvents().map((event) => event.data.context.organization_slug),
-  ).toEqual(["acme", "acme", "acme", "acme", "acme"]);
 });

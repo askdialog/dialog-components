@@ -16,7 +16,7 @@ describe("the core without a page", () => {
     vi.unstubAllGlobals();
   });
 
-  it("builds, attributes and sends an event at once", async () => {
+  it("sends the pixel's own organization slug at once without an API key", async () => {
     const fetch = vi.fn().mockResolvedValue({ status: 204 });
     vi.stubGlobal("fetch", fetch);
     const visitor = await getOrCreateDialogVisitor(memoryCookieJar(), {
@@ -31,7 +31,10 @@ describe("the core without a page", () => {
         context: { shop_domain: "boutique.fr" },
       }),
       "pixel",
-      { dialog_visitor_id: visitor?.dialog_visitor_id ?? "" },
+      {
+        dialog_visitor_id: visitor?.dialog_visitor_id ?? "",
+        organization_slug: "boutique",
+      },
     );
 
     await sendStorefrontEvent(COLLECTOR_URL, event);
@@ -40,6 +43,9 @@ describe("the core without a page", () => {
     expect(typeof document).toBe("undefined");
     expect(visitor?.dialog_session_id).toEqual(expect.any(String));
     expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]?.[1].headers).toEqual({
+      "Content-Type": "application/json",
+    });
     expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual([event]);
   });
 });

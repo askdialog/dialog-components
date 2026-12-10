@@ -47,35 +47,21 @@ export const settle = async (): Promise<void> => {
 export interface TrackerPage {
   tracker: Tracker;
   fetch: Mock;
-  collectorRequests: () => [string, { body: string }][];
   sentEvents: () => SentEvent[];
 }
 
 // A fresh tracker, as on a newly loaded page.
 export const openPage = async (): Promise<TrackerPage> => {
   vi.useFakeTimers();
-  const fetch = vi
-    .fn()
-    .mockImplementation((url: string) =>
-      Promise.resolve(
-        url.includes("/widget/dialog-config")
-          ? { ok: true, json: () => Promise.resolve({}) }
-          : { status: 202 },
-      ),
-    );
-  const collectorRequests = () =>
-    (fetch.mock.calls as [string, { body: string }][]).filter(([url]) =>
-      url.endsWith("/storefront-events/collect"),
-    );
+  const fetch = vi.fn().mockResolvedValue({ status: 202 });
   vi.stubGlobal("fetch", fetch);
   vi.resetModules();
 
   return {
     tracker: await import("../../index.js"),
     fetch,
-    collectorRequests,
     sentEvents: () =>
-      collectorRequests().flatMap(
+      (fetch.mock.calls as [string, { body: string }][]).flatMap(
         ([, request]) => JSON.parse(request.body) as SentEvent[],
       ),
   };
@@ -89,7 +75,6 @@ export const closePage = (): void => {
   sessionStorage.clear();
   Reflect.deleteProperty(window, "__dialogPageView");
   Reflect.deleteProperty(window, "__dialogWindowId");
-  document.documentElement.lang = "";
   history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

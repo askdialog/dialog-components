@@ -71,6 +71,25 @@ describe("sendStorefrontEvent on a page", () => {
     expect(sentBodies(fetch).map((body) => body.length)).toEqual([20]);
   });
 
+  it("separates batches for different keys and unkeyed events at the same URL", async () => {
+    const first = event();
+    const second = event();
+    const otherKey = event();
+    const unkeyed = event();
+    void sendStorefrontEvent(COLLECTOR_URL, first, "first-key");
+    void sendStorefrontEvent(COLLECTOR_URL, second, "first-key");
+    void sendStorefrontEvent(COLLECTOR_URL, otherKey, "second-key");
+    void sendStorefrontEvent(COLLECTOR_URL, unkeyed);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(sentBodies(fetch)).toEqual([[first, second], [otherKey], [unkeyed]]);
+    expect(
+      fetch.mock.calls.map(
+        ([, request]) => request.headers["x-dialog-api-key"],
+      ),
+    ).toEqual(["first-key", "second-key", undefined]);
+  });
+
   it("keeps each body under 60 kB", async () => {
     const half = { text: "x".repeat(35_000) };
     void sendStorefrontEvent(COLLECTOR_URL, event(half));
@@ -127,11 +146,14 @@ describe("sendStorefrontEvent on a page", () => {
     async (status) => {
       fetch.mockResolvedValue({ status });
 
-      const sent = sendStorefrontEvent(COLLECTOR_URL, event());
+      const sent = sendStorefrontEvent(COLLECTOR_URL, event(), "key");
       await vi.runAllTimersAsync();
 
       await expect(sent).resolves.toBeUndefined();
       expect(fetch).toHaveBeenCalledTimes(4);
+      for (const [, request] of fetch.mock.calls) {
+        expect(request.headers).toHaveProperty("x-dialog-api-key", "key");
+      }
     },
   );
 
