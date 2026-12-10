@@ -90,6 +90,25 @@ describe("sendStorefrontEvent on a page", () => {
     );
   });
 
+  it("keeps the batches it sends with keepalive under 60 kB together when the page hides", async () => {
+    const half = { text: "x".repeat(35_000) };
+    void sendStorefrontEvent(COLLECTOR_URL, event(half));
+    void sendStorefrontEvent(COLLECTOR_URL, event(half));
+    hidePage();
+
+    expect(fetch.mock.calls.map(([, init]) => init.keepalive)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("sends at once an event that comes after the page hid", async () => {
+    hidePage();
+    void sendStorefrontEvent(COLLECTOR_URL, event());
+
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("sends an event larger than the limit without keepalive", async () => {
     void sendStorefrontEvent(
       COLLECTOR_URL,

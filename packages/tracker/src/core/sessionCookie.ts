@@ -5,6 +5,7 @@ import {
   cookieDomains,
   type CookieJar,
   type PageLocation,
+  sharedPerJar,
 } from "./cookie.js";
 
 export const DIALOG_SESSION_ID_COOKIE = "_dialog_session_id";
@@ -49,7 +50,7 @@ const readLiveSession = async (
 
 // Called on every event: it starts a session, or records the event as the session's last activity.
 // Undefined when the browser refuses the cookie.
-export const getOrCreateDialogSessionId = async (
+const readOrCreateDialogSessionId = async (
   jar: CookieJar,
   location: PageLocation,
 ): Promise<string | undefined> => {
@@ -75,3 +76,7 @@ export const getOrCreateDialogSessionId = async (
 
   return (await readLiveSession(jar, now))?.[1];
 };
+
+export const getOrCreateDialogSessionId = sharedPerJar(
+  readOrCreateDialogSessionId,
+);

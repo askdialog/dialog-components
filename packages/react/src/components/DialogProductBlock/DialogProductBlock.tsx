@@ -1,3 +1,8 @@
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import { type FC, useEffect, useState, useMemo } from "react";
 import {
   addAuditCapability,
@@ -33,6 +38,10 @@ export const DialogProductBlock: FC<DialogProductBlockProps> = ({
   selectedVariantId,
   enableInput = false,
 }) => {
+  const componentRef = useComponentView(
+    DialogEventFeature.Assistant,
+    DialogEventComponent.ProductBlock,
+  );
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(true);
   const [suggestionData, setSuggestionData] = useState<Suggestion | undefined>(
     undefined,
@@ -108,6 +117,7 @@ export const DialogProductBlock: FC<DialogProductBlockProps> = ({
   return (
     <ThemeProvider theme={client.theme}>
       <div
+        ref={componentRef}
         id="dialog-instant"
         className="dialog-block-container"
         dir={direction}
@@ -124,6 +134,7 @@ export const DialogProductBlock: FC<DialogProductBlockProps> = ({
         />
         {enableInput ? (
           <DialogInput
+            embedded
             client={client}
             placeholder={inputPlaceholder}
             productId={productId}

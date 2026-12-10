@@ -7,6 +7,11 @@ import {
   type Theme,
 } from "@askdialog/dialog-sdk";
 import type { ReactNode } from "react";
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
+import { useComponentView } from "../useComponentView";
 import { useInfiniteHits, useSearchBox } from "./searchHooks";
 import "./DialogSearchControls.css";
 
@@ -23,9 +28,16 @@ export const DialogSearchInfiniteHits = ({
 }) => {
   const [state, connector] = useInfiniteHits(controller);
   const [box] = useSearchBox(controller);
-  const { texts, language } = controller.getSnapshot().context;
+  const { texts, language, surface } = controller.getSnapshot().context;
+  const componentRef = useComponentView(
+    DialogEventFeature.Search,
+    box.status !== "idle" && surface === "search_page"
+      ? DialogEventComponent.SearchPage
+      : undefined,
+  );
   return (
     <section
+      ref={componentRef}
       className="dialog-search-controls"
       style={resolveSearchPanelVariables(theme)}
       aria-label={texts.productsLabel}

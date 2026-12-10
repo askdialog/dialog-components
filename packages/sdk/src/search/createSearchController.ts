@@ -41,7 +41,7 @@ export function createSearchController(
   let snapshot: SearchSnapshot = {
     searchState: withIndexState(router.restore(initialSearchState), indexName),
     results: IDLE,
-    context: merchant.context,
+    context: { ...merchant.context, surface: analytics.surface },
   };
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
@@ -180,6 +180,7 @@ export function createSearchController(
 
     // Hit tracking does nothing once disposed.
     observeHit: hitTracking.observeHit,
+    observeEmptyState: hitTracking.observeEmptyState,
     selectHit: hitTracking.selectHit,
     productUrl: hitTracking.productUrl,
 

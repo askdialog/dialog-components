@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DIALOG_VISITOR_ID_COOKIE,
   getOrCreateDialogVisitorId,
 } from "../visitorCookie.js";
-import { memoryCookieJar } from "./memoryCookieJar.js";
+import { memoryCookieJar, slowWritingCookieJar } from "./memoryCookieJar.js";
 
 const THIRTEEN_MONTHS_IN_SECONDS = 395 * 24 * 60 * 60;
 const location = { hostname: "boutique.myshopify.com", protocol: "https:" };
@@ -35,5 +35,19 @@ describe("getOrCreateDialogVisitorId", () => {
     const jar = memoryCookieJar(() => false);
 
     expect(await getOrCreateDialogVisitorId(jar, location)).toBeUndefined();
+  });
+
+  it("gives overlapping calls the id it stores", async () => {
+    vi.useFakeTimers();
+    const jar = slowWritingCookieJar();
+
+    const first = getOrCreateDialogVisitorId(jar, location);
+    await vi.advanceTimersByTimeAsync(2);
+    const second = getOrCreateDialogVisitorId(jar, location);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+
+    const storedId = await jar.get(DIALOG_VISITOR_ID_COOKIE);
+    expect([await first, await second]).toEqual([storedId, storedId]);
   });
 });

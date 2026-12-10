@@ -20,3 +20,19 @@ export const memoryCookieJar = (
     },
   };
 };
+
+// A jar that stores a cookie 10 ms after it is set, as the Shopify pixel's `browser.cookie` may.
+export const slowWritingCookieJar = (): CookieJar => {
+  const jar = memoryCookieJar();
+
+  return {
+    get: async (name) => jar.get(name),
+    set: async (cookie) =>
+      new Promise<void>((resolve) => {
+        setTimeout(() => {
+          jar.set(cookie);
+          resolve();
+        }, 10);
+      }),
+  };
+};

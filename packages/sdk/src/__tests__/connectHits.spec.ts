@@ -26,6 +26,10 @@ vi.mock("../utils/searchImpressions", () => ({
   }),
 }));
 
+vi.mock("../utils/searchCatalogueTracking", () => ({
+  createSearchCatalogueTracking: () => undefined,
+}));
+
 const hit = (overrides: Partial<SearchProductHit>): SearchProductHit => ({
   objectID: "v1",
   id: 1,

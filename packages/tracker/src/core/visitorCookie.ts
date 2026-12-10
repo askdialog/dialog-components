@@ -5,6 +5,7 @@ import {
   cookieDomains,
   type CookieJar,
   type PageLocation,
+  sharedPerJar,
 } from "./cookie.js";
 
 export const DIALOG_VISITOR_ID_COOKIE = "_dialog_visitor_id";
@@ -18,7 +19,7 @@ const readVisitorId = async (jar: CookieJar): Promise<string | undefined> => {
 };
 
 // Undefined when the browser refuses the cookie: an id that is not stored is no visitor.
-export const getOrCreateDialogVisitorId = async (
+const readOrCreateDialogVisitorId = async (
   jar: CookieJar,
   location: PageLocation,
 ): Promise<string | undefined> => {
@@ -46,3 +47,7 @@ export const getOrCreateDialogVisitorId = async (
 
   return readVisitorId(jar);
 };
+
+export const getOrCreateDialogVisitorId = sharedPerJar(
+  readOrCreateDialogVisitorId,
+);

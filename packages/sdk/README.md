@@ -404,6 +404,7 @@ hits.subscribe(({ hits: productHits }) => {
     };
   });
 });
+hits.observeEmpty(noResultsElement); // the no-results state, once rendered
 stats.subscribe(({ text }) => (count.textContent = text)); // "12 résultats"
 pagination.subscribe(({ visible, pages, currentPage }) => renderPages(visible, pages, currentPage));
 nextButton.onclick = () => pagination.refine(pagination.getRenderState().currentPage + 1);
@@ -441,6 +442,8 @@ For Shopify, use `window.Shopify.country` as the country. Controller options are
 
 Analytics send each product hit's `id` (the product id) as `product_id`; `navigate` receives `controller.productUrl(hit)`: the hit's `_display.url`, a relative one resolved under `storefrontRoot`.
 
+**Dialog event catalogue.** Next to these callbacks, the controller pushes search's catalogue events onto `window.dialogLayer` (see `@askdialog/dialog-sdk/events`), with `feature: 'search'` and the component of its surface: `search_bar` for `autocomplete`, `search_page`, `ai_bar`. `open()` sends `dialog_component_open`. `dialog_product_list_view` reports, with `list_type: 'search_results'` and the result's `query_id`, the products whose element was half visible for one continuous second, each with its one-based rank as `index`; a result without hits reports `items: []` only once the element given to `observeEmptyState` (`hits.observeEmpty`) meets the same rule. `selectHit` sends `dialog_product_click` with the product and its rank, at once, without counting it as seen. The legacy callbacks keep their payloads and behaviour (a selection still forces its impression, an empty result reports at once), with `catalogue_tracked: true` added so that a bridge translating them into catalogue events skips them. The retired `smart_discovery` surface sends no catalogue event and no `catalogue_tracked`.
+
 `controller.getSnapshot()` returns `{ searchState, results, context }`, the same object until the next change. `subscribe(listener)` calls the listener with each new snapshot and returns an unsubscribe function.
 
 - `searchState`: what the shopper asks for, the only writable part. It has InstantSearch's `uiState` shape, keyed by index name:
@@ -453,9 +456,9 @@ Analytics send each product hit's `id` (the product id) as `product_id`; `naviga
 
   Change it with `setSearchState(updater)`, an object or a function of the previous state. Any change other than `page` resets the page to 0. A query change is sent after the debounce, any other change at once; `search()` sends a pending query now.
 - `results`: read-only. `status` (`idle`, `loading`, `success`, `empty` or `error`), `products` (the products `SearchResult`, kept while the next one loads, cleared on error and on `close()`), `sections` and `error`. With `facets`, also `facets` (products per value of each counted attribute, `{ color: { Bleu: 12 } }`, an attribute's own filters set aside) and `facetsStats` (`{ price: { min, max } }`, the results' price bounds), from the last counts answered: kept while the next ones load, absent until then and when they fail. On the `ai` mode, also `filters` (the filters the products result applied, one block per `source`: `query_constructor` for those the engine read from the query, `user` for the shopper's) and `attributeLabels` (each filtered attribute's label).
-- `context`: read-only. `mode`, `language`, `country`, `currency`, `businessRanking`, `filterableAttributes` (empty until the config loads, or when its loading fails; a loaded search config gains `price` as a `number` attribute, last, labelled `texts.filterFields.price`, so a range on price is sent; an attribute may carry `showInSearch: false`, the merchant hiding it from the search page) and `texts`: the default texts of the language (ar, de, en, es, fr, it, ja, ko, nl, pl, pt; English otherwise) with the `texts` overrides applied.
+- `context`: read-only. `mode`, `language`, `country`, `currency`, `businessRanking`, `filterableAttributes` (empty until the config loads, or when its loading fails; a loaded search config gains `price` as a `number` attribute, last, labelled `texts.filterFields.price`, so a range on price is sent; an attribute may carry `showInSearch: false`, the merchant hiding it from the search page) and `texts`: the default texts of the language (ar, cs, da, de, en, es, fr, it, ja, ko, nl, pl, pt; English otherwise) with the `texts` overrides applied.
 
-`open()` emits the search opened signal on each focus and, with no query, runs the empty-query search. `close()` cancels requests, flushes the impressions already qualified and returns to idle with no query; the next `open()` runs the empty-query search again. `retry()` replays a failed request; `dispose()` cancels requests and removes subscribers and observers. `observeHit`, `selectHit` and `productUrl` are what connectors call. Create one controller per search surface.
+`open()` emits the search opened signal on each focus and, with no query, runs the empty-query search. `close()` cancels requests, flushes the impressions already qualified and returns to idle with no query; the next `open()` runs the empty-query search again. `retry()` replays a failed request; `dispose()` cancels requests and removes subscribers and observers. `observeHit`, `observeEmptyState`, `selectHit` and `productUrl` are what connectors call. Create one controller per search surface.
 
 **Routing.** With `routing: true`, the controller starts its products entry from the URL and writes it back with each request: `q`, `page` (1-indexed, absent on page 1), `f.<attribute>=<value>` once per `refinementList` value and `price=<min>:<max>` for the `price` range, keeping the other params and the hash. A query change replaces the history entry; any other change (filters, page) pushes one. Back and forward search the state they lead to, pushing nothing. A refinement on an attribute the search config does not declare with its type, and a malformed or reversed `price`, are ignored; with the config loaded rather than passed, the URL's refinements are kept until it arrives. Call `search()` to run the search the URL describes.
 
@@ -730,29 +733,47 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares each of Dialog's own storefront events once, with its name constant and its properties type, and loads nothing else. `trackDialogEvent(event, properties)` is the one call for every event: it pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser: pass the values as you have them, null when there is none.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser.
+
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
-    PRODUCT_QUESTION_CLICKED,
+    DialogEventComponent,
+    DialogEventFeature,
+    FLOW_STEP_VIEW,
+    DialogEventStepType,
     trackDialogEvent,
 } from '@askdialog/dialog-sdk/events';
 
-trackDialogEvent(PRODUCT_QUESTION_CLICKED, {
-    product_question_id: question.id ?? null, // {string | null}
-    product_id: '9403924119882',              // the store's product id, the GA4 item_id
-    locale: 'en-US',
-    position: 1,                              // 1-based, in the surface
-    entry_point: 'pdp_block',
-    surface: 'product_block',
-    recommendation_id: suggestion.recommendationId ?? null,
+trackDialogEvent(FLOW_STEP_VIEW, {
+    feature: DialogEventFeature.GuidedFlow,
+    component: DialogEventComponent.Modal,
+    flow_id: flow.id,
+    flow_run_id: qualificationId, // the server's qualification_id
+    step_type: DialogEventStepType.Photo,
+    step_number: 2,               // 1-based
 });
 ```
 
-| Event | Name constant | Properties type | Sent when |
-|---|---|---|---|
-| `dialog_product_question_viewed` | `PRODUCT_QUESTION_VIEWED` | `ProductQuestionViewedProperties` | a product question is at least 50 % visible for 1 continuous second, once per page display |
-| `dialog_product_question_clicked` | `PRODUCT_QUESTION_CLICKED` | `ProductQuestionClickedProperties` | the shopper activates a product question |
+| Family | Constants | Own properties |
+|---|---|---|
+| Components | `COMPONENT_VIEW`¹ | |
+| | `COMPONENT_OPEN` | `link_type`, `link_content` when opened by a Dialog link |
+| Product questions | `PRODUCT_QUESTION_VIEW`¹, `PRODUCT_QUESTION_CLICK` | `product_question_id`, `position`, `question_list_id` |
+| Message | `MESSAGE_SUBMIT` | `message_id`, `input_method`, `attachment_type`, `product_question_id` for a product question |
+| Products | `PRODUCT_LIST_VIEW`¹, `PRODUCT_CLICK`, `PRODUCT_ADD` | `items` (`item_id`, `index`), and for a product from a list `list_type` with `message_id` (recommendation, comparison) or `query_id` (search results), `flow_id` |
+| Flow | `FLOW_START`, `FLOW_COMPLETE` | `flow_id`, `flow_run_id` |
+| | `FLOW_STEP_VIEW`¹, `FLOW_STEP_START`, `FLOW_STEP_SKIP` | `flow_id`, `flow_run_id`, `step_type`, `step_number` |
+| | `FLOW_STEP_COMPLETE` | same, plus `message_id` when a message answers the step |
+| Handoff | `HANDOFF_VIEW`¹, `HANDOFF_CLICK`, `HANDOFF_COMPLETE` | `handoff_type`, `provider`, `message_id` |
+| | `HANDOFF_FAIL` | same, plus `fail_reason` |
+
+¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
+
+Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
+
+**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that sends both for the same action sets `catalogue_tracked: true` on the legacy copy: the widget sends that copy to PostHog only, without the marker, and leaves the collector to the new event.
 
 #### Listen for Assistant Events
 

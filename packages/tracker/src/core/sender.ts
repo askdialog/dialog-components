@@ -22,17 +22,13 @@ let pendingKeepaliveBytes = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let queuedEvents = 0;
 
-// Page hidden: keepalive whatever the budget, since the page may not live to send it otherwise.
-// A batch over the limit (one event larger than it) never: the browser would refuse it outright.
-const keepaliveBytes = (batch: Batch, pageHidden: boolean): number => {
-  const withinBudget =
-    pageHidden || pendingKeepaliveBytes + batch.bytes <= MAX_KEEPALIVE_BYTES;
+// Past the budget, the browser refuses a keepalive request outright, even on a hidden page:
+// a batch over it goes as a plain request, which a page that is only hidden still completes.
+const keepaliveBytes = (batch: Batch): number =>
+  pendingKeepaliveBytes + batch.bytes <= MAX_KEEPALIVE_BYTES ? batch.bytes : 0;
 
-  return withinBudget && batch.bytes <= MAX_KEEPALIVE_BYTES ? batch.bytes : 0;
-};
-
-const post = async (batch: Batch, pageHidden: boolean): Promise<number> => {
-  const reserved = keepaliveBytes(batch, pageHidden);
+const post = async (batch: Batch): Promise<number> => {
+  const reserved = keepaliveBytes(batch);
   pendingKeepaliveBytes += reserved;
   const body = `[${batch.events.join(",")}]`;
   const headers = { "Content-Type": "application/json" };
@@ -51,15 +47,15 @@ const post = async (batch: Batch, pageHidden: boolean): Promise<number> => {
 };
 
 // Status 0 is no answer.
-const deliver = async (batch: Batch, pageHidden: boolean): Promise<void> => {
-  const status = await post(batch, pageHidden);
+const deliver = async (batch: Batch): Promise<void> => {
+  const status = await post(batch);
   const retryable = status === 0 || status === 429 || status >= 500;
   if (retryable && batch.retries < MAX_RETRIES) {
     const delay =
       RETRY_DELAY_MS * 2 ** batch.retries++ + Math.random() * RETRY_JITTER_MS;
     retries.set(
       batch,
-      setTimeout(() => retry(batch, false), delay),
+      setTimeout(() => retry(batch), delay),
     );
 
     return;
@@ -67,25 +63,28 @@ const deliver = async (batch: Batch, pageHidden: boolean): Promise<void> => {
   batch.settles.forEach((settle) => settle());
 };
 
-const retry = (batch: Batch, pageHidden: boolean): void => {
+const retry = (batch: Batch): void => {
   clearTimeout(retries.get(batch));
   retries.delete(batch);
-  void deliver(batch, pageHidden);
+  void deliver(batch);
 };
 
-const flush = (pageHidden = false): void => {
+const flush = (): void => {
   clearTimeout(idleTimer);
   queuedEvents = 0;
-  queue.splice(0).forEach((batch) => void deliver(batch, pageHidden));
+  queue.splice(0).forEach((batch) => void deliver(batch));
 };
 
 const leave = (): void => {
-  flush(true);
-  [...retries.keys()].forEach((batch) => retry(batch, true));
+  flush();
+  [...retries.keys()].forEach(retry);
 };
 
 // The Shopify pixel's worker has no page: its events go at once.
 const hasPage = (): boolean => typeof document !== "undefined";
+// A hidden page may be frozen before an idle timer fires.
+const sendsAtOnce = (): boolean =>
+  !hasPage() || document.visibilityState === "hidden";
 let watchingPage = false;
 
 const watchPage = (): void => {
@@ -131,7 +130,7 @@ export const sendStorefrontEvent = async (
     }
     queuedEvents += 1;
     clearTimeout(idleTimer);
-    if (!hasPage() || queuedEvents >= MAX_BATCH_EVENTS) {
+    if (sendsAtOnce() || queuedEvents >= MAX_BATCH_EVENTS) {
       flush();
     } else {
       idleTimer = setTimeout(flush, IDLE_FLUSH_MS);

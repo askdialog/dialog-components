@@ -12,6 +12,7 @@ export {
   resolveTextDirection,
   type TextDirection,
 } from "./utils/localization";
+export { observeComponentView } from "./utils/observeComponentView";
 export * from "./utils/searchImpressions";
 export * from "./utils/searchPrice";
 export * from "./windowAudit";

@@ -162,6 +162,7 @@ describe("useDialogSearch", () => {
       expect(client.trackOpenedSearch).toHaveBeenCalledWith({
         surface: expected,
         search_type: "lexical",
+        catalogue_tracked: true,
       });
     },
   );
