@@ -20,8 +20,8 @@ let consent: "pending" | "granted" | "denied" = "pending";
 let denials = 0;
 const heldEvents: HeldEvent[] = [];
 
-// One chain: events leave in order, no two of them can mint a visitor id at once,
-// and a withdrawal deletes the cookies after the last event that read them.
+// One chain: events leave in order, and a withdrawal deletes the cookies after the last
+// event that read them, so no read in flight writes them again.
 let chain: Promise<void> = Promise.resolve();
 
 const enqueue = (step: () => Promise<void>): void => {

@@ -33,6 +33,6 @@ No call throws: a wrong argument logs a warning, and a browser that refuses Dial
 ## Core
 
 - `createStorefrontEvent` and `attributeStorefrontEvent` build the event's CloudEvents envelope, typed `com.dialog.storefront.<name>` with a uuidv7 `id`, its `source` naming the producer: `gtm`, `sdk`, `widget` or `pixel`.
-- `sendStorefrontEvent(url, event)` sends in batches of up to 20 events, or after 1 s without a new one, each body under 60 kB, with `keepalive` when the page hides, and retries 3 times on no answer, 429 or 5xx. It never rejects. Without a page, it sends at once.
+- `sendStorefrontEvent(url, event)` sends in batches of up to 20 events, or after 1 s without a new one, each body under 60 kB, with `keepalive` within the browser's shared 64 kB budget, and retries 3 times on no answer, 429 or 5xx. It never rejects. Without a page, or once the page is hidden, it sends at once.
 - `getOrCreateDialogVisitor(jar, location)` reads or creates `_dialog_visitor_id` (13 months, on the widest domain the browser accepts; undefined when the browser refuses it) and `_dialog_session_id` (30 min idle, 24 h at most).
 - `WINDOW_ID_STORAGE_KEY` is the sessionStorage key of the tab's id, which the browser tracker creates once consent is granted.
