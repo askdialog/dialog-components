@@ -92,6 +92,40 @@ The getProduct function is used to display product information in the assistant.
 
 When the client is instantiated, it will automatically insert into the DOM the Dialog Assistant script, so you can interact with the assistant using `sendProductMessage` or `sendGenericMessage`. This assistant runtime always loads — it owns the shopper identity, consent handling and analytics bridge — while the heavy assistant UI stays lazy-loaded and is not fetched eagerly.
 
+### Tracking storefront events
+
+The SDK can measure storefront activity without Google Tag Manager. Call
+`client.consent(granted)` with the shopper's choice from your consent banner,
+and call it again if that choice changes.
+
+```ts
+client.consent(true); // the shopper granted analytics consent
+client.track('add_to_cart', {
+  currency: 'EUR',
+  value: 29.90,
+  items: [{ item_id: 'PRODUCT_ID', price: 29.90, quantity: 1 }],
+});
+
+client.consent(false); // the shopper withdrew analytics consent
+```
+
+The storefront tracker sends no events and writes no cookies or browser storage
+before consent is granted. Withdrawing consent stops tracking and clears the
+tracker's cookies and tab identifier. The tracker captures the initial page view
+and each URL change in browser history automatically. Set `pageViews: false`
+in `new Dialog({ … })` if another integration already sends page views.
+
+`track(name, params)` accepts `view_item_list`, `view_item`, `add_to_cart`,
+`remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`,
+`add_payment_info` and `purchase`. Events starting with `dialog_` continue to go
+through the widget, which uses its own consent detection. Other names, including
+`page_view`, are dropped with a console warning.
+
+The npm and CDN SDK both include access to the storefront tracker. If your page
+also loads `tracker.js`, both share the same tracker and consent choice, and the
+first initialization sets its options. If GTM already sends a commerce event,
+send it only from GTM to avoid counting it twice.
+
 ### Declaring the current product page
 
 The assistant answers product questions with the product context of the page the shopper is on. Entry points that carry a product id (like `sendProductMessage`) set it themselves, but entry points that don't — the floating bookmark, the resume-conversation surface, free-text questions — need the SDK to know what PDP the shopper is looking at, especially after navigating from one product page to another.
