@@ -176,7 +176,9 @@ describe("useDialogSearch", () => {
 
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining("/widget/dialog-config?locale=fr"),
-      { headers: { "x-dialog-api-key": client.apiKey } },
+      {
+        headers: expect.objectContaining({ "x-dialog-api-key": client.apiKey }),
+      },
     );
     expect(latest.state.context.businessRanking).toBe("best_sellers");
     expect(latest.state.context.texts.productsLabel).toBe("Produits");

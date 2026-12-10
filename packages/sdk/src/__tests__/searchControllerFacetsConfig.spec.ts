@@ -97,12 +97,14 @@ const fetchMock = vi.fn<typeof fetch>(
     }),
 );
 const answerConfig = async (): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(0);
   config.forEach(({ resolve }) => {
     resolve();
   });
   await vi.advanceTimersByTimeAsync(0);
 };
 const failConfig = async (): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(0);
   config.forEach(({ reject }) => {
     reject(new TypeError("Failed to fetch"));
   });
