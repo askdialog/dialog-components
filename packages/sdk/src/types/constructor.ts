@@ -66,6 +66,7 @@ export interface DialogConstructor {
    * Product links and recommendation browsing are unaffected.
    */
   disableAddToCart?: boolean;
+  /** @deprecated Use `consent()` instead. */
   analyticsConsent?: AnalyticsConsent;
   pageViews?: boolean;
   /**

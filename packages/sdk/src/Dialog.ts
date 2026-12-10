@@ -117,6 +117,10 @@ export class Dialog {
     this._userId = this._createOrRetrieveUserId(userId);
     this._eventsHandler = new EventsHandler(locale, userId);
     initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
+    if (analyticsConsent === "granted") {
+      warnDeprecatedOnce("analyticsConsent", "consent()");
+      setTrackerConsent(true);
+    }
     exposeSdkOnWindowDialog(this, Dialog.VERSION);
     this._loadAssistant();
   }
