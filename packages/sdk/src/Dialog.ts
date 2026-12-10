@@ -404,11 +404,14 @@ export class Dialog {
     });
   }
 
-  // Call once per completed order; `orderValue` supplies the revenue total.
-  // The deprecated per-item payload remains accepted but has no order total.
+  /**
+   * Call once per completed order with its `orderValue`.
+   * @deprecated Use `track('purchase')` instead.
+   */
   public registerSubmitCheckoutEvent(
     params: SubmitCheckoutParams | LegacyCheckoutParams,
   ): void {
+    warnDeprecatedOnce("registerSubmitCheckoutEvent", "track('purchase')");
     if ("orderValue" in params) {
       this._eventsHandler.emitExternalEvent(
         DialogEvents.TRACK_SUBMIT_CHECKOUT,
@@ -420,6 +423,17 @@ export class Dialog {
           items: params.items,
         },
       );
+      this.track("purchase", {
+        transaction_id: params.transactionId,
+        value: params.orderValue,
+        currency: params.currency,
+        items: params.items?.map((item) => ({
+          item_id: item.productId,
+          item_variant: item.variantId,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+      });
 
       return;
     }
