@@ -24,7 +24,7 @@ afterEach(closePage);
 
 describe("track", () => {
   it("sends a storefront event to the collector once consent is granted", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
 
     page.tracker.track("add_to_cart", { currency: "EUR", value: 12 });
@@ -51,7 +51,11 @@ describe("track", () => {
   });
 
   it("sends to the API origin init names", async () => {
-    page.tracker.init({ apiKey: "key", apiUrl: "http://localhost:3001" });
+    page.tracker.init({
+      apiKey: "key",
+      apiUrl: "http://localhost:3001",
+      pageViews: false,
+    });
     page.tracker.consent(true);
 
     page.tracker.track("view_cart", {});
@@ -63,7 +67,7 @@ describe("track", () => {
   });
 
   it("names the producer given as third argument", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
 
     page.tracker.track("purchase", {}, "gtm");
@@ -78,7 +82,7 @@ describe("track", () => {
       const warn = vi
         .spyOn(console, "warn")
         .mockImplementation(() => undefined);
-      page.tracker.init({ apiKey: "key" });
+      page.tracker.init({ apiKey: "key", pageViews: false });
       page.tracker.consent(true);
 
       page.tracker.track(name as "view_item", {});
@@ -90,7 +94,7 @@ describe("track", () => {
   );
 
   it("accepts the GA4 commerce events and any dialog_ name", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
     const names = [
       "view_item_list",
@@ -121,7 +125,7 @@ describe("track", () => {
 
       return refused;
     });
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
 
     page.tracker.track("view_item", {});
@@ -164,7 +168,7 @@ describe("on the host page", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
 
     expect(() => {
-      page.tracker.init({ apiKey: "key" });
+      page.tracker.init({ apiKey: "key", pageViews: false });
       page.tracker.consent(true);
       page.tracker.track("add_to_cart", {});
       page.tracker.consent(false);

@@ -6,13 +6,16 @@ import {
 } from "../core/envelope.js";
 import {
   isTrackedEventName,
+  type StorefrontEventName,
   type TrackedEventName,
 } from "../core/eventNames.js";
 import { currentContext, currentPage } from "./page.js";
+import { watchPageViews } from "./pageViews.js";
 import { denyConsent, grantConsent, hold, start } from "./tracker.js";
 
 export interface InitOptions {
   apiKey: string;
+  pageViews?: boolean;
   // Undocumented: another API origin, for staging or a local stack.
   apiUrl?: string;
 }
@@ -43,15 +46,35 @@ const snapshot = (params: unknown): Record<string, unknown> =>
 const isSource = (value: unknown): value is StorefrontSource =>
   (STOREFRONT_SOURCES as readonly unknown[]).includes(value);
 
+const record = (
+  name: StorefrontEventName,
+  properties: Record<string, unknown>,
+  source: StorefrontSource = DEFAULT_SOURCE,
+): void => {
+  // Built now, so a held event keeps the page it happened on.
+  const event = createStorefrontEvent({
+    name,
+    properties,
+    page: currentPage(),
+    context: currentContext(),
+  });
+  hold(event, source);
+};
+
 export const init = (options: InitOptions): void => {
   try {
-    const { apiKey, apiUrl } = isRecord(options) ? options : {};
+    const { apiKey, apiUrl, pageViews } = isRecord(options) ? options : {};
     if (!isNonEmptyString(apiKey)) {
       warn("init takes { apiKey }.");
 
       return;
     }
-    start(collectorUrl(isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL));
+    const url = collectorUrl(
+      isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
+    );
+    if (start(url) && pageViews !== false) {
+      watchPageViews((properties) => record("page_view", properties));
+    }
   } catch {
     // Never throws on the host page.
   }
@@ -87,14 +110,7 @@ export const track = (
 
       return;
     }
-    // Built now, so a held event keeps the page it happened on.
-    const event = createStorefrontEvent({
-      name: value,
-      properties: snapshot(params),
-      page: currentPage(),
-      context: currentContext(),
-    });
-    hold(event, isSource(source) ? source : DEFAULT_SOURCE);
+    record(value, snapshot(params), isSource(source) ? source : DEFAULT_SOURCE);
   } catch {
     // Never throws on the host page.
   }
