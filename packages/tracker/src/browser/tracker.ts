@@ -63,9 +63,14 @@ const flush = (): void => {
 };
 
 // The first init wins.
-export const start = (url: string): void => {
-  collector ??= url;
+export const start = (url: string): boolean => {
+  if (collector !== undefined) {
+    return false;
+  }
+  collector = url;
   flush();
+
+  return true;
 };
 
 export const grantConsent = (): void => {

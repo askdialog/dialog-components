@@ -22,7 +22,7 @@ afterEach(closePage);
 
 describe("consent", () => {
   it("holds up to 50 events before a grant, each on its page, without storing anything", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     for (let index = 0; index < 51; index += 1) {
       history.replaceState(null, "", `/products/${index}`);
       page.tracker.track("view_item", { index });
@@ -47,7 +47,7 @@ describe("consent", () => {
   });
 
   it("sends a held event with its params as they were when tracked", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     const items = [{ item_id: "sku-1" }];
     page.tracker.track("view_cart", { items });
 
@@ -64,7 +64,7 @@ describe("consent", () => {
     page.tracker.consent(true);
     page.tracker.track("view_item", {});
 
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     await settle();
 
     expect(page.sentEvents()).toHaveLength(1);
@@ -72,7 +72,7 @@ describe("consent", () => {
 
   it("drops the held events on a denial, and keeps the cookies on a first one", async () => {
     document.cookie = `${VISITOR_COOKIE}=visitor-1; path=/`;
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.track("view_item", {});
 
     page.tracker.consent(false);
@@ -84,7 +84,7 @@ describe("consent", () => {
   });
 
   it("deletes the visitor, session and window ids when withdrawn after a grant", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
     page.tracker.track("view_item", {});
     await settle();
@@ -99,7 +99,7 @@ describe("consent", () => {
   });
 
   it("follows the last call", async () => {
-    page.tracker.init({ apiKey: "key" });
+    page.tracker.init({ apiKey: "key", pageViews: false });
     page.tracker.consent(true);
     page.tracker.track("view_item", {});
     page.tracker.consent(false);
