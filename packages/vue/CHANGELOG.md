@@ -1,5 +1,11 @@
 # @askdialog/dialog-vue
 
+## 4.8.0
+
+### Minor Changes
+
+- f1b7c7b: React and Vue send `dialog_component_view` when at least half of a product block, standalone assistant input, search bar, or SDK-rendered results surface on a search page is visible for one continuous second. The SDK exposes `observeComponentView` for component roots and the configured search surface on the controller snapshot. The widget deduplicates these views per component and session.
+
 ## 4.7.0
 
 ### Minor Changes
