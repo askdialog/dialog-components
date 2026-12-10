@@ -36,11 +36,7 @@ it("requests config once on init using the API key and storefront locale", async
 it("holds at most 50 events while config is pending, then sends them with the organization slug", async () => {
   let answerConfig = () => {};
   const config = new Promise((resolve) => {
-    answerConfig = () =>
-      resolve({
-        organizationSlug: "acme",
-        gtmInstall: { ignoredHostnames: ["preprod.localhost"] },
-      });
+    answerConfig = () => resolve({ organizationSlug: "acme" });
   });
   page.fetch.mockResolvedValueOnce({ ok: true, json: () => config });
   page.tracker.init({ apiKey: "key", pageViews: false });

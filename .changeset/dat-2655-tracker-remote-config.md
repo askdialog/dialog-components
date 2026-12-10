@@ -2,4 +2,4 @@
 "@askdialog/tracker": patch
 ---
 
-Load the organization's configuration on `init`. Event tracking skips events and their cookie writes on ignored hostnames. On other hostnames, events include the organization slug when the configuration is available. The `identifiers()` call follows consent on every hostname, even while the configuration loads.
+Load the organization's configuration once on `init`. Storefront events wait for the response and include `organization_slug` when it is available. If the request fails, events are sent without it. Event tracking behaves the same on every hostname. The `identifiers()` call follows consent while the configuration loads.

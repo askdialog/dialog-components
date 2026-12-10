@@ -20,7 +20,7 @@ track("add_to_cart", {
 ```
 
 - `init({ apiKey })` starts the tracker.
-- `consent(granted)` passes the shopper's consent. No event is sent and no cookie or storage is written before `consent(true)`: until then up to 50 events wait, each with the page it happened on, and leave in order on the grant. `consent(false)` drops them. After a grant on the same page, it also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab's id on hostnames where event tracking is enabled. The last call wins.
+- `consent(granted)` passes the shopper's consent. No event is sent and no cookie or storage is written before `consent(true)`: until then up to 50 events wait, each with the page it happened on, and leave in order on the grant. `consent(false)` drops them. After a grant on the same page, it also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab's id. The last call wins.
 - `track(name, params)` sends a GA4 commerce event (`view_item_list`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`) or a Dialog event, any name starting with `dialog_`, with its GA4 parameters. Any other name, `page_view` included, sends nothing and logs a console warning.
 - `await identifiers()` returns the event's `page_view_id` for the current page display. It changes when the URL changes. Before `init`, before consent or after `consent(false)`, this is the only ID returned and the call writes nothing to cookies or storage. After `init` and `consent(true)`, it also returns the available `dialog_visitor_id`, `dialog_session_id` and `window_id` used on storefront events. It creates missing identity cookies and extends the session as an event does. The same rules apply on every hostname, even while the configuration loads. If the browser refuses the visitor cookie, only `page_view_id` is returned. If it blocks `sessionStorage`, `window_id` is omitted. The call never rejects.
 
@@ -30,7 +30,7 @@ Page views capture the title at the time of the URL change. If a router sets the
 
 No call throws: an unknown event name, a `consent` value other than a boolean or an `init` without `apiKey` logs a warning; `params` that are not an object are sent as `{}`; and a browser that refuses Dialog's cookies only stops the events from being sent.
 
-On `init`, the tracker loads the organization's configuration once per page. Up to 50 events wait for it and include the organization slug when it is available. Event tracking sends no events and writes no cookies on ignored hostnames.
+On `init`, the tracker loads the organization's configuration once per page. Up to 50 events wait for the response and include `organization_slug` when it is available. If the request fails, events are sent without it. Event and page view tracking follow the same rules on every hostname, including hostnames marked as ignored in the organization's configuration.
 
 ## Entries
 

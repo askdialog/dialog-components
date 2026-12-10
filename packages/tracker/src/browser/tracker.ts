@@ -21,7 +21,6 @@ interface HeldEvent {
 let collector: string | undefined;
 let remoteConfig: RemoteConfig | undefined;
 let consent: "pending" | "granted" | "denied" = "pending";
-let withdrawalPending = false;
 // Counts the denials, so a chain started before one stops.
 let denials = 0;
 const heldEvents: HeldEvent[] = [];
@@ -67,14 +66,12 @@ const sendInOrder = async (
 const flush = (): void => {
   const url = collector;
   const config = remoteConfig;
-  if (url === undefined || config === undefined || config.ignored) {
-    return;
-  }
-  if (withdrawalPending) {
-    withdrawalPending = false;
-    enqueue(forgetDialogIdentity);
-  }
-  if (consent !== "granted" || heldEvents.length === 0) {
+  if (
+    url === undefined ||
+    config === undefined ||
+    consent !== "granted" ||
+    heldEvents.length === 0
+  ) {
     return;
   }
   const events = heldEvents.splice(0);
@@ -92,9 +89,6 @@ export const start = (apiUrl: string, apiKey: string): boolean => {
   collector = collectorUrl(apiUrl);
   void fetchRemoteConfig(apiUrl, apiKey).then((config) => {
     remoteConfig = config;
-    if (config.ignored) {
-      heldEvents.length = 0;
-    }
     flush();
   });
 
@@ -114,8 +108,7 @@ export const denyConsent = (): void => {
   denials += 1;
   heldEvents.length = 0;
   if (withdrawn) {
-    withdrawalPending = true;
-    flush();
+    enqueue(forgetDialogIdentity);
   }
 };
 
@@ -141,11 +134,7 @@ export const hold = (
   event: UnattributedStorefrontEvent,
   source: StorefrontSource,
 ): void => {
-  if (
-    remoteConfig?.ignored === true ||
-    consent === "denied" ||
-    heldEvents.length >= MAX_HELD_EVENTS
-  ) {
+  if (consent === "denied" || heldEvents.length >= MAX_HELD_EVENTS) {
     return;
   }
   heldEvents.push({ event, source });

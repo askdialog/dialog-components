@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 
-import { closePage, openPage, refuseCookies, settle } from "./trackerPage.js";
+import {
+  closePage,
+  openPage,
+  readCookie,
+  SESSION_COOKIE,
+  settle,
+  VISITOR_COOKIE,
+} from "./trackerPage.js";
 
 const { pushState, replaceState } = history;
 const origin = window.location.origin;
@@ -92,10 +99,8 @@ it("keeps automatic page views off when the first init disables them", async () 
   ]);
 });
 
-it("skips page views, other events and all cookie writes on an ignored hostname", async () => {
+it("sends held events and page views when config lists the hostname as ignored", async () => {
   page = await observePage();
-  const writeCookie = vi.fn(() => false);
-  refuseCookies(writeCookie);
   page.fetch.mockResolvedValueOnce({
     ok: true,
     json: () => ({
@@ -106,18 +111,24 @@ it("skips page views, other events and all cookie writes on an ignored hostname"
 
   page.tracker.consent(true);
   page.tracker.track("view_item");
-  page.tracker.consent(false);
-  page.tracker.consent(true);
   page.tracker.init({ apiKey: "key" });
   page.tracker.track("add_to_cart");
   await settle();
 
   history.pushState(null, "", "/checkout");
   page.tracker.track("view_cart");
-  page.tracker.consent(false);
   await settle();
 
-  expect(page.collectorRequests()).toHaveLength(0);
-  expect(writeCookie).not.toHaveBeenCalled();
-  expect(sessionStorage.length).toBe(0);
+  expect(page.views()).toEqual([
+    ["view_item", `${origin}/`, undefined],
+    ["page_view", `${origin}/`, undefined],
+    ["add_to_cart", `${origin}/`, undefined],
+    ["page_view", `${origin}/checkout`, `${origin}/`],
+    ["view_cart", `${origin}/checkout`, undefined],
+  ]);
+  expect(readCookie(VISITOR_COOKIE)).toBeDefined();
+  expect(readCookie(SESSION_COOKIE)).toBeDefined();
+  expect(
+    page.sentEvents().map((event) => event.data.context.organization_slug),
+  ).toEqual(["acme", "acme", "acme", "acme", "acme"]);
 });

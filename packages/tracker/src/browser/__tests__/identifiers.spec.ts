@@ -120,6 +120,14 @@ it("returns consented identifiers while config is pending and after it marks the
   answerConfig();
   await settle();
   await expect(identifiers()).resolves.toStrictEqual(await ids);
+
+  consent(false);
+  await settle();
+  await expect(identifiers()).resolves.toStrictEqual({
+    page_view_id: (await ids).page_view_id,
+  });
+  expect(document.cookie).toBe("");
+  expect(sessionStorage.length).toBe(0);
 });
 
 it("leaves out the window id when session storage throws", async () => {
@@ -152,6 +160,7 @@ it("resolves when reading cookies throws", async () => {
 
 it("discards an in-flight read when consent is withdrawn and granted again", async () => {
   const { consent, identifiers, init } = page.tracker;
+  page.fetch.mockImplementationOnce(() => new Promise(() => {}));
   refuseCookies((cookie) => {
     if (
       cookie.startsWith(`${VISITOR_COOKIE}=`) &&
