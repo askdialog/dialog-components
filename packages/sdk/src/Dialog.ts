@@ -54,7 +54,7 @@ const deprecationWarnings = Symbol.for(
   "@askdialog/dialog-sdk/deprecation-warnings",
 );
 
-const warnDeprecatedOnce = (name: string, replacement: string): void => {
+const warnDeprecatedOnce = (name: string, guidance: string): void => {
   const page: Window & { [deprecationWarnings]?: Set<string> } = window;
   const warnings = (page[deprecationWarnings] ??= new Set());
   if (warnings.has(name)) {
@@ -62,7 +62,7 @@ const warnDeprecatedOnce = (name: string, replacement: string): void => {
   }
 
   warnings.add(name);
-  console.warn(`Dialog: ${name} is deprecated. Use ${replacement} instead.`);
+  console.warn(`Dialog: ${name} is deprecated. ${guidance}`);
 };
 
 export class Dialog {
@@ -118,7 +118,10 @@ export class Dialog {
     this._eventsHandler = new EventsHandler(locale, userId);
     initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
     if (analyticsConsent === "granted") {
-      warnDeprecatedOnce("analyticsConsent", "consent()");
+      warnDeprecatedOnce(
+        "analyticsConsent",
+        "Use consent() for storefront tracking. Keep analyticsConsent: 'granted' if the widget relies on it for consent.",
+      );
       setTrackerConsent(true);
     }
     exposeSdkOnWindowDialog(this, Dialog.VERSION);
@@ -382,7 +385,10 @@ export class Dialog {
 
   /** @deprecated Use `track('add_to_cart')` instead. */
   public registerAddToCartEvent(input: AddToCartInput): void {
-    warnDeprecatedOnce("registerAddToCartEvent", "track('add_to_cart')");
+    warnDeprecatedOnce(
+      "registerAddToCartEvent",
+      "Use track('add_to_cart') instead.",
+    );
     this._emitAddToCartEvent(input);
 
     const priceText = String(input.price ?? "").trim();
@@ -415,7 +421,10 @@ export class Dialog {
   public registerSubmitCheckoutEvent(
     params: SubmitCheckoutParams | LegacyCheckoutParams,
   ): void {
-    warnDeprecatedOnce("registerSubmitCheckoutEvent", "track('purchase')");
+    warnDeprecatedOnce(
+      "registerSubmitCheckoutEvent",
+      "Use track('purchase') instead.",
+    );
     if ("orderValue" in params) {
       this._eventsHandler.emitExternalEvent(
         DialogEvents.TRACK_SUBMIT_CHECKOUT,

@@ -66,7 +66,10 @@ export interface DialogConstructor {
    * Product links and recommendation browsing are unaffected.
    */
   disableAddToCart?: boolean;
-  /** @deprecated Use `consent()` instead. */
+  /**
+   * @deprecated Use `consent()` for storefront tracking.
+   * The widget still reads this option for consent.
+   */
   analyticsConsent?: AnalyticsConsent;
   pageViews?: boolean;
   /**
