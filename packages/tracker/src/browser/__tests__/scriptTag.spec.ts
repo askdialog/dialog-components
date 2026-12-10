@@ -48,14 +48,15 @@ it("replays commands in order, preserves the widget's entries and attributes eac
 });
 
 it.each(["npm", "script tag"])(
-  "shares events and consent across copies when the %s starts first",
+  "shares events, consent and the first API key across copies when the %s starts first",
   async (first) => {
     const page = await openPage();
-    const options = { apiKey: "key" };
-    const layer: unknown[] = [["init", options]];
+    const npmKey = "npm-key";
+    const scriptKey = "script-key";
+    const layer: unknown[] = [["init", { apiKey: scriptKey }]];
     Reflect.set(window, "dialogLayer", layer);
     if (first === "npm") {
-      page.tracker.init(options);
+      page.tracker.init({ apiKey: npmKey });
     }
 
     vi.resetModules();
@@ -65,7 +66,7 @@ it.each(["npm", "script tag"])(
     await import("../scriptTag.js");
     expect(layer.push).toBe(push);
     const second = await import("../../index.js");
-    second.init(options);
+    second.init({ apiKey: "second-key" });
 
     const beforeConsent = await page.tracker.identifiers();
     expect(beforeConsent).toEqual({ page_view_id: expect.any(String) });
@@ -81,7 +82,7 @@ it.each(["npm", "script tag"])(
     });
     await expect(page.tracker.identifiers()).resolves.toEqual(granted);
 
-    page.tracker.track("dialog_product_question_clicked");
+    second.track("dialog_product_question_clicked");
     history.pushState(null, "", "/checkout");
     await settle();
     expect(page.sentEvents().map(({ type, source }) => [type, source])).toEqual(
@@ -92,6 +93,10 @@ it.each(["npm", "script tag"])(
         ["com.dialog.storefront.page_view", "sdk"],
       ],
     );
+    const firstKey = first === "npm" ? npmKey : scriptKey;
+    for (const [, request] of page.fetch.mock.calls) {
+      expect(request.headers).toHaveProperty("x-dialog-api-key", firstKey);
+    }
 
     second.consent(false);
     const currentPageView = await page.tracker.identifiers();
