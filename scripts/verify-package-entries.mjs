@@ -1,8 +1,8 @@
-// Checks that every built package's declared entries exist and that CommonJS
-// consumers can require them, as a Node or Jest project would.
+// Checks built package entries for CommonJS consumers and classic scripts.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const PACKAGES = ['packages/tracker', 'packages/sdk', 'packages/react', 'packages/vue'];
 // The pull request job builds only the affected packages; before publishing, all must be built.
@@ -12,6 +12,24 @@ const targets = (value) =>
   typeof value === 'string' ? [value] : Object.values(value ?? {}).flatMap(targets);
 
 const failures = [];
+const verifyTrackerScript = (dir) => {
+  const window = { dialogLayer: [] };
+  const originalPush = window.dialogLayer.push;
+  try {
+    const script = readFileSync(join(dir, 'dist/tracker.js'), 'utf8');
+    runInNewContext(script, { window });
+    const wrappedPush = window.dialogLayer.push;
+    runInNewContext(script, { window });
+    if (wrappedPush === originalPush || window.dialogLayer.push !== wrappedPush) {
+      failures.push('dist/tracker.js: expected one dialogLayer listener');
+    } else {
+      console.log('ok dist/tracker.js (classic script)');
+    }
+  } catch (error) {
+    failures.push(`dist/tracker.js: ${error.message}`);
+  }
+};
+
 for (const dir of PACKAGES) {
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   if (!existsSync(join(dir, 'dist'))) {
@@ -21,6 +39,9 @@ for (const dir of PACKAGES) {
       failures.push(`${manifest.name}: not built`);
     }
     continue;
+  }
+  if (manifest.name === '@askdialog/tracker') {
+    verifyTrackerScript(dir);
   }
   const files = [manifest.main, manifest.module, manifest.types, ...targets(manifest.exports)].filter(Boolean);
   for (const file of new Set(files)) {
