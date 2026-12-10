@@ -2,7 +2,11 @@
 
 Dialog's storefront tracker. It depends on nothing from Dialog: its only runtime dependency is `uuidv7`.
 
-## Usage
+## Install with npm
+
+```sh
+npm install @askdialog/tracker
+```
 
 ```ts
 import { consent, init, track } from "@askdialog/tracker";
@@ -36,6 +40,31 @@ Events and page views follow the same tracking rules on every hostname. They can
 
 - `@askdialog/tracker` is the browser entry: `init`, `consent`, `track` and `identifiers`.
 - `@askdialog/tracker/core` runs where `window` and `document` do not exist, such as the Shopify web pixel's sandbox. It builds storefront events, sends them to the collector and keeps the visitor and session cookies through a `CookieJar` it is given.
+
+## Install with a script tag
+
+```html
+<script>
+  window.dialogLayer = window.dialogLayer || [];
+  function dialog() {
+    window.dialogLayer.push(arguments);
+  }
+
+  dialog("init", { apiKey: "<your Dialog API key>" });
+  // Call with the shopper's choice from your consent banner.
+  dialog("consent", true);
+  dialog("track", "add_to_cart", { currency: "EUR", value: 29.9 });
+</script>
+<script async src="https://cdn.askdialog.com/assets/tracker.js"></script>
+```
+
+To self-host the script, serve `dist/tracker.js` from the npm package and use its URL in the script tag.
+
+The queue accepts argument lists as above or arrays of the same arguments. It replays commands in order when the script loads and processes later pushes as they arrive. `init` takes the same options as the npm API, `consent` takes a boolean, and `track` accepts the [event names listed under npm installation](#install-with-npm). `event` is an alias for the `track` command.
+
+GTM names itself as the producer with `dialog("track", name, params, "gtm")`. Valid producers are `gtm`, `sdk` (the default), `widget` and `pixel`. Objects with an `event` key stay in the queue for the widget.
+
+The npm API and the script share one tracker and the latest consent choice per page. The first valid `init` configures it. If GTM already sends a commerce event on the page, use GTM as the sole producer of that event.
 
 ## Core
 

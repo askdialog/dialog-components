@@ -53,8 +53,15 @@ it("shares its page view id with events and changes it when the URL changes", as
   await settle();
 
   expect(
-    page.sentEvents().map((event) => event.data.context.page_view_id),
-  ).toEqual([first.page_view_id, second.page_view_id]);
+    page
+      .sentEvents()
+      .map((event) => [event.type, event.data.context.page_view_id]),
+  ).toEqual([
+    ["com.dialog.storefront.page_view", first.page_view_id],
+    ["com.dialog.storefront.view_item", first.page_view_id],
+    ["com.dialog.storefront.page_view", second.page_view_id],
+    ["com.dialog.storefront.view_item", second.page_view_id],
+  ]);
 });
 
 it("creates the identifiers used by events and extends the session on a later call", async () => {

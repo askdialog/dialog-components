@@ -69,6 +69,8 @@ export const openPage = async (): Promise<TrackerPage> => {
 
 export const closePage = (): void => {
   Reflect.deleteProperty(document, "cookie");
+  Reflect.deleteProperty(window, "__dialogTracker");
+  Reflect.deleteProperty(window, "dialogLayer");
   for (const name of [VISITOR_COOKIE, SESSION_COOKIE]) {
     document.cookie = `${name}=; path=/; max-age=0`;
   }
