@@ -1,5 +1,18 @@
 # @askdialog/tracker
 
+## 0.2.0
+
+### Minor Changes
+
+- c31e05d: Record storefront page views automatically at startup and when history navigation changes the URL. Page views follow the existing consent rules. Set `pageViews: false` in `init` when another storefront producer already sends them.
+- 173de1f: `init({ apiKey })`, `consent(granted)` and `track(name, params)` send storefront events from the browser (DAT-2653). `track` accepts the nine GA4 commerce events and any `dialog_*` name, and warns on any other, `page_view` included. Nothing is sent and nothing is stored before `consent(true)`: up to 50 events wait, each with its page, and leave in order on the grant; `consent(false)` drops them and, after a grant on the same page, deletes the visitor and session cookies and the tab's id. An event is sent only once the visitor cookie is stored. No call throws. Breaking, from 0.1.0: the root entry exports `init`, `consent` and `track` (and their types) in place of the core and `documentCookieJar`. `@askdialog/tracker/core` keeps what the Shopify pixel uses (`createStorefrontEvent`, `attributeStorefrontEvent`, `sendStorefrontEvent`, `getOrCreateDialogVisitor` and their types) and adds `WINDOW_ID_STORAGE_KEY`; it no longer exports `deleteDialogVisitor`, `getOrCreateDialogVisitorId`, `getOrCreateDialogSessionId`, the cookie name constants, `STOREFRONT_EVENT_TYPE_PREFIX` and `storefrontEventType`. `source` is typed `StorefrontSource`: `gtm`, `sdk`, `widget` or `pixel`.
+- 8b35e89: Load the storefront tracker through a script tag and queue commands while it loads. The script and npm API share one tracker, consent state and set of identifiers per page.
+- 3d495e9: Expose `identifiers()` to read the current page view ID and, with consent, the visitor, session and window IDs used on storefront events.
+
+### Patch Changes
+
+- ba46844: The browser tracker sends the API key from `init` in the `x-dialog-api-key` header of each collector request. Events and page views can be sent after consent without a configuration request. The collector can use the key to resolve the organization. The core sender also accepts events without a key, including Shopify web pixel events that supply their own `organization_slug`.
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @askdialog/dialog-sdk
 
+## 3.17.0
+
+### Minor Changes
+
+- 61dbefd: Add the optional `productQuestionId` to the SDK's product question payload. The React and Vue product blocks include it when a shopper clicks a suggestion with an ID.
+
 ## 3.16.0
 
 ### Minor Changes
