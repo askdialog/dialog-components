@@ -67,6 +67,7 @@ export interface DialogConstructor {
    */
   disableAddToCart?: boolean;
   analyticsConsent?: AnalyticsConsent;
+  pageViews?: boolean;
   /**
    * The product of the page the SDK is instantiated on, when it is a product
    * page. The assistant uses it as the conversation's product context for

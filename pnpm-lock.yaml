@@ -162,6 +162,9 @@ importers:
 
   packages/sdk:
     dependencies:
+      '@askdialog/tracker':
+        specifier: ^0.2.0
+        version: 0.2.0
       uuidv7:
         specifier: ^1.0.2
         version: 1.0.2
@@ -286,6 +289,9 @@ packages:
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
+
+  '@askdialog/tracker@0.2.0':
+    resolution: {integrity: sha512-KmcJLyuxlqoUCwkIqYMgB5RZ9e1YMd6ayoqm9q+lfyEaeRFmjAMKPt82ujOHP0THVVSdidOpRi9yPhFZyBviZw==}
 
   '@babel/code-frame@7.27.1':
     resolution: {integrity: sha512-cjQ7ZlQ0Mv3b47hABuTevyTuYN4i+loJKGeV9flcCgIK37cCXRh+L1bd3iBHlynerhQ7BhCkn2BPbQUL+rGqFg==}
@@ -5472,6 +5478,10 @@ snapshots:
       '@csstools/css-parser-algorithms': 3.0.5(@csstools/css-tokenizer@3.0.4)
       '@csstools/css-tokenizer': 3.0.4
       lru-cache: 10.4.3
+
+  '@askdialog/tracker@0.2.0':
+    dependencies:
+      uuidv7: 1.0.2
 
   '@babel/code-frame@7.27.1':
     dependencies:
