@@ -1,15 +1,20 @@
-import { type FC, useMemo } from "react";
+import { type FC, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   connectSearchBox,
   connectSections,
   DialogSearchError,
+  observeComponentView,
   resolveSearchPanelVariables,
   SearchStatus,
   type SearchController,
   type SearchTexts,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import {
+  DialogEventComponent,
+  DialogEventFeature,
+} from "@askdialog/dialog-sdk/events";
 import { ArrowRightIcon } from "../../icons/ArrowRightIcon";
 import { DialogSearchCollections } from "./DialogSearchCollections";
 import { DialogSearchProducts } from "./DialogSearchProducts";
@@ -114,6 +119,17 @@ export const DialogSearchResults: FC<DialogSearchResultsProps> = (props) => {
   const hasResults = status !== SearchStatus.IDLE;
   const { anchorRef, rect, viewport } = useAnchorRect(hasResults);
   const { isOpen, panelRef } = useOutsideDismiss(status, query, anchorRef);
+  const showPanel =
+    isOpen && rect !== undefined && isAnchorOnScreen(rect, viewport.height);
+  const surface = state.context.surface;
+  useEffect(() => {
+    if (showPanel && panelRef.current && surface === "search_page") {
+      return observeComponentView(panelRef.current, {
+        feature: DialogEventFeature.Search,
+        component: DialogEventComponent.SearchPage,
+      });
+    }
+  }, [panelRef, showPanel, surface]);
   const texts = resolveSearchTexts(state.context, locale);
   const panelVariables = useMemo(
     () => resolveSearchPanelVariables(theme),
@@ -123,9 +139,7 @@ export const DialogSearchResults: FC<DialogSearchResultsProps> = (props) => {
   return (
     <>
       <div ref={anchorRef} />
-      {isOpen &&
-        rect !== undefined &&
-        isAnchorOnScreen(rect, viewport.height) &&
+      {showPanel &&
         createPortal(
           <div
             ref={panelRef}
