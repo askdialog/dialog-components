@@ -8,6 +8,7 @@ import {
   SearchSort,
 } from "../types/search";
 import {
+  HitSelectionOptions,
   SearchControllerAnalytics,
   SearchFacetsOptions,
   SearchFunction,
@@ -172,11 +173,10 @@ export interface SearchController {
   /** Track the view of the element rendering the no-results state, reported as an empty list. */
   observeEmptyState(element: Element): void;
   /**
-   * Record the impression and selection of `results.products.hits[index]`, then
-   * call `navigate`. Pass `{ navigate: false }` for middle-clicks or modified clicks.
+   * Record the impression and selection of `results.products.hits[index]`.
    * Returns true when `navigate` ran; call `preventDefault()` then.
    */
-  selectHit(index: number, options?: { navigate?: boolean }): boolean;
+  selectHit(index: number, options?: HitSelectionOptions): boolean;
   /** The hit's `_display.url` resolved under `storefrontRoot`; undefined when unsafe or off the storefront. */
   productUrl(hit: SearchProductHit): string | undefined;
   /** Replay the last request when it failed. */
