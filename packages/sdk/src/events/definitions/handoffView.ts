@@ -2,8 +2,9 @@ import type { HandoffProperties } from "./groups";
 import type { DialogEventLocation } from "./values";
 
 /**
- * The handoff button seen.
- * Counted once half visible for one continuous second, through `createImpressionTracker` of `@askdialog/dialog-sdk/impressions`.
+ * Sent when at least half the handoff button is visible for one continuous
+ * second, through the SDK impression tracker. A missing helpdesk sends only
+ * `dialog_handoff_fail`.
  */
 export const HANDOFF_VIEW = "dialog_handoff_view";
 

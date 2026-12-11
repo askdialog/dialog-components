@@ -1,8 +1,9 @@
 import type { DialogEventLocation } from "./values";
 
 /**
- * A component seen, once per session and component; never for the modal.
- * Counted once half visible for one continuous second, through `createImpressionTracker` of `@askdialog/dialog-sdk/impressions`.
+ * Sent when at least half the component is visible for one continuous second,
+ * through the SDK impression tracker. Counted once per session and component.
+ * The modal has no component view event.
  */
 export const COMPONENT_VIEW = "dialog_component_view";
 
