@@ -49,10 +49,10 @@ export interface HitsConnector extends Connector<HitsRenderState> {
   /** Track the view of the element rendering the no-results state. */
   observeEmpty(element: Element): void;
   /**
-   * Record the selection of `hits[index]` and navigate unless `{ navigate: false }`.
+   * Record the selection of `hits[index]`, with the same options as `selectHit`.
    * Returns true when navigation ran; call `preventDefault()` then.
    */
-  select(index: number, options?: { navigate?: boolean }): boolean;
+  select: SearchController["selectHit"];
 }
 
 const lineText = (
