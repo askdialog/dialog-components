@@ -1,5 +1,11 @@
 # @askdialog/dialog-sdk
 
+## 3.19.0
+
+### Minor Changes
+
+- 5c03ee0: Pass `{ addToCart: true }` to search hit selection to keep legacy analytics without emitting a catalogue product click or calling the SDK's `navigate` callback.
+
 ## 3.18.0
 
 ### Minor Changes
