@@ -63,6 +63,12 @@ jobs:
         if: steps.changesets.outputs.has_changesets == 'true'
         run: pnpm changeset version
 
+      # `changeset version` bumps a dependent's range (the SDK on the tracker)
+      # without touching pnpm-lock.yaml; refresh it so main stays installable.
+      - name: Refresh the lockfile
+        if: steps.changesets.outputs.has_changesets == 'true'
+        run: pnpm install --lockfile-only
+
       - name: Detect SDK version bump
         if: steps.changesets.outputs.has_changesets == 'true'
         id: sdk
