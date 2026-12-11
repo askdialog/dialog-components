@@ -63,16 +63,17 @@ export const createHitTracking = ({
       }
     },
 
-    selectHit(index, options) {
+    selectHit(index, { addToCart, navigate: shouldNavigate } = {}) {
       const result = products();
       if (disposed || result === undefined) {
         return false;
       }
-      binding.select(result, index);
+      binding.select(result, index, addToCart);
       const hit = result.hits[index];
       const url = productUrl(hit);
       if (
-        (options?.navigate ?? true) &&
+        addToCart !== true &&
+        shouldNavigate !== false &&
         navigate !== undefined &&
         url !== undefined
       ) {

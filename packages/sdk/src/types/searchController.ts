@@ -43,6 +43,13 @@ export interface SearchControllerAnalytics {
   trackOpenedSearch?: (params: OpenedSearchParams) => void;
 }
 
+export interface HitSelectionOptions {
+  /** Set to false for native navigation, e.g. middle-clicks or modified clicks. */
+  navigate?: boolean;
+  /** Record the legacy selection without a catalogue product click or a call to navigate. */
+  addToCart?: boolean;
+}
+
 /** Sends a facet counts request; a counts-only transport, never called in AI mode. */
 export type SearchFacetsFunction = (
   request: SearchFacetsRequest,

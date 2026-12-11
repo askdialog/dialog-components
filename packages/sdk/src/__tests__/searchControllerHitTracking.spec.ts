@@ -1,5 +1,6 @@
-/* eslint max-lines: ["error", 220] */
+/* eslint max-lines: ["error", 240] */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectHits } from "../search/connectHits";
 import { createSearchController } from "../search/createSearchController";
 import { SearchController } from "../search/types";
 import {
@@ -165,6 +166,9 @@ describe("search controller hit tracking", () => {
       ...ENVELOPE,
       items: [{ product_id: "101", position: 13 }],
     });
+    expect(Reflect.get(window, "dialogLayer")).toMatchObject([
+      { event: "dialog_product_click", query_id: "qid-1" },
+    ]);
     expect(navigate).toHaveBeenCalledWith(
       "https://shop.example/p1",
       expect.objectContaining({ id: 101 }),
@@ -176,8 +180,29 @@ describe("search controller hit tracking", () => {
     await search(controller);
 
     expect(controller.selectHit(0, { navigate: false })).toBe(false);
+    expect(Reflect.get(window, "dialogLayer")).toMatchObject([
+      { event: "dialog_product_click" },
+    ]);
     expect(controller.selectHit(1)).toBe(false);
     expect(trackSelectSearchResult).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("records the legacy selection when a hit is added to the cart", async () => {
+    const controller = create();
+    const hits = connectHits(controller);
+    await search(controller);
+
+    const navigated = hits.select(0, { addToCart: true });
+
+    const selection = {
+      ...ENVELOPE,
+      items: [{ product_id: "101", position: 13 }],
+    };
+    expect(trackViewSearchResults).toHaveBeenCalledExactlyOnceWith(selection);
+    expect(trackSelectSearchResult).toHaveBeenCalledExactlyOnceWith(selection);
+    expect(Reflect.get(window, "dialogLayer")).toBeUndefined();
+    expect(navigated).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });
 

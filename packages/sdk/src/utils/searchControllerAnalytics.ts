@@ -20,7 +20,11 @@ export interface ControllerAnalyticsBinding {
     index: number,
   ): void;
   observeEmptyState(element: Element): void;
-  select(result: SearchResult<SearchProductHit>, index: number): void;
+  select(
+    result: SearchResult<SearchProductHit>,
+    index: number,
+    addToCart?: boolean,
+  ): void;
   close(): void;
   dispose(): void;
 }
@@ -90,13 +94,14 @@ export function createControllerAnalytics(
     observeEmptyState(element) {
       catalogue?.observeEmptyState(element);
     },
-    select(result, index) {
+    select(result, index, addToCart) {
       if (envelope === undefined) {
         return;
       }
       const item = resultItem(result, index);
-      // A click is a click, even before its result counts as seen.
-      catalogue?.select(result, item);
+      if (addToCart !== true) {
+        catalogue?.select(result, item);
+      }
       // Legacy: count the impression before recording the selection.
       tracker().forceImpression(item);
       analytics.trackSelectSearchResult({ ...envelope, items: [item] });
