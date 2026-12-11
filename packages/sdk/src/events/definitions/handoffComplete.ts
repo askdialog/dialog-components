@@ -2,7 +2,8 @@ import type { HandoffProperties } from "./groups";
 import type { DialogEventLocation } from "./values";
 
 /**
- * The helpdesk's chat opened.
+ * Sent when the helpdesk chat opens successfully after the shopper clicks
+ * the handoff button.
  */
 export const HANDOFF_COMPLETE = "dialog_handoff_complete";
 

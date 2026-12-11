@@ -5,7 +5,10 @@ import type {
 } from "./values";
 
 /**
- * A message sent to the server, flow steps included; never its text.
+ * Sent for each shopper message sent to the server, including flow answers.
+ * The event carries no message text. A product question carries `product_question_id`.
+ * A message that answers a flow step follows `dialog_flow_step_complete`.
+ * After the flow result, "more recommendations" is `assistant` and `suggested_question`.
  */
 export const MESSAGE_SUBMIT = "dialog_message_submit";
 
