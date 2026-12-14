@@ -24,6 +24,8 @@ export const DialogEventComponent = {
   SearchPage: "search_page",
   /** The modal, including the bookmark and the product details panel. */
   Modal: "modal",
+  /** The assistant panel in the cart drawer. */
+  CartPanel: "cart_panel",
 } as const;
 export type DialogEventComponent = ValueOf<typeof DialogEventComponent>;
 
