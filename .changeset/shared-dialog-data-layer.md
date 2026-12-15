@@ -3,4 +3,4 @@
 "@askdialog/tracker": minor
 ---
 
-Share `window.dialogDataLayer` between the tracker script and SDK events. The script accepts `init`, `consent` and `event` commands as arrays or argument lists. Older SDK and widget versions can use the same array through `window.dialogLayer`.
+Use `window.dialogDataLayer` for tracker script commands and SDK event objects. Pass `init`, `consent` and `event` commands as arrays or argument lists. Use `event` for script events and `track()` for npm and SDK calls.

@@ -176,14 +176,13 @@ describe("search controller hit tracking", () => {
   });
 
   it("reports navigate did not run when opted out or without a link", async () => {
-    const legacyLayer: unknown[] = [];
-    Reflect.set(window, "dialogLayer", legacyLayer);
     const controller = create();
     await search(controller);
 
     expect(controller.selectHit(0, { navigate: false })).toBe(false);
-    expect(Reflect.get(window, "dialogDataLayer")).toBe(legacyLayer);
-    expect(legacyLayer).toMatchObject([{ event: "dialog_product_click" }]);
+    expect(Reflect.get(window, "dialogDataLayer")).toMatchObject([
+      { event: "dialog_product_click" },
+    ]);
     expect(controller.selectHit(1)).toBe(false);
     expect(trackSelectSearchResult).toHaveBeenCalledTimes(2);
     expect(navigate).not.toHaveBeenCalled();

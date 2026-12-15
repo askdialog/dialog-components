@@ -30,7 +30,6 @@ const handleCommand = (command: unknown): void => {
     case "consent":
       consent(command[1] as boolean);
       break;
-    case "track":
     case "event":
       track(
         command[1] as TrackedEventName,
@@ -40,31 +39,14 @@ const handleCommand = (command: unknown): void => {
   }
 };
 
-const getDialogDataLayer = (): unknown[] => {
-  const page: Window & {
-    dialogDataLayer?: unknown[];
-    dialogLayer?: unknown[];
-  } = window;
-  const current = page.dialogDataLayer;
-  // Preserve the array already observed by older widgets and tracker scripts.
-  const layer = page.dialogLayer ?? current ?? [];
-  page.dialogDataLayer = page.dialogLayer = layer;
-  if (current !== undefined && current !== layer) {
-    for (const entry of current) {
-      layer.push(entry);
-    }
-  }
-
-  return layer;
-};
-
 const watchDialogDataLayer = (): void => {
-  const layer = getDialogDataLayer();
   const instance = getTrackerInstance();
   if (instance.watchingLayer === true) {
     return;
   }
   instance.watchingLayer = true;
+  const page: Window & { dialogDataLayer?: unknown[] } = window;
+  const layer = (page.dialogDataLayer ??= []);
   const push = layer.push.bind(layer);
   let cursor = 0;
   let reading = false;

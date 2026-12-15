@@ -41,7 +41,6 @@ const verifyTrackerScript = (dir) => {
     assert.equal(warnings.length, 2, 'expected each command to run once');
     assert.match(warnings[1], /unsupported_live_event/);
     assert.equal(context.window.dialogDataLayer, layer);
-    assert.equal(context.window.dialogLayer, layer);
     assert.equal(context.window.dialog, dialog);
     assert.equal(layer[1], widgetEvent);
     assert.equal(layer[3], widgetEvent);

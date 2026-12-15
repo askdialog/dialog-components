@@ -9,27 +9,20 @@ import type {
 import type { PRODUCT_QUESTION_CLICKED } from "./definitions/productQuestionClicked";
 import type { PRODUCT_QUESTION_VIEWED } from "./definitions/productQuestionViewed";
 
+const DIALOG_DATA_LAYER_GLOBAL = "dialogDataLayer";
+
 /** @deprecated Sent to PostHog only; use `dialog_product_question_view` and `dialog_product_question_click`. */
 export type LegacyDialogEventName =
   | typeof PRODUCT_QUESTION_VIEWED
   | typeof PRODUCT_QUESTION_CLICKED;
 
 const getDialogDataLayer = (): unknown[] => {
-  const current: unknown = Reflect.get(window, "dialogDataLayer");
-  const legacy: unknown = Reflect.get(window, "dialogLayer");
-  // Keep the push handler installed by an older CDN widget, if present.
-  const layer: unknown[] = Array.isArray(legacy)
-    ? legacy
-    : Array.isArray(current)
-      ? current
-      : [];
-  Reflect.set(window, "dialogDataLayer", layer);
-  Reflect.set(window, "dialogLayer", layer);
-  if (Array.isArray(current) && current !== layer) {
-    for (const entry of current) {
-      layer.push(entry);
-    }
+  const existing: unknown = Reflect.get(window, DIALOG_DATA_LAYER_GLOBAL);
+  if (Array.isArray(existing)) {
+    return existing;
   }
+  const layer: unknown[] = [];
+  Reflect.set(window, DIALOG_DATA_LAYER_GLOBAL, layer);
 
   return layer;
 };
