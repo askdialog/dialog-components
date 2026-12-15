@@ -124,28 +124,6 @@ If your site uses OneTrust auto-blocking, it may neutralize the assistant script
 
 Either is compliance-safe with regard to analytics: the assistant gates all analytics on consent internally and sends nothing without an explicit opt-in, unless you declared the consent yourself with `analyticsConsent` (inspect `window.dialog.audit.consent`).
 
-### Declaring the analytics consent
-
-By default the assistant sends analytics events (add-to-cart, checkout, assistant usage) only once it detects a consent signal on the page: Google Consent Mode, TCF v2 or OneTrust. A site with no cookie banner emits no such signal, so nothing is sent for any of its visitors.
-
-On those sites, pass the optional `analyticsConsent: 'granted'` constructor option:
-
-```ts
-new Dialog({
-  apiKey: 'YOUR_API_KEY',
-  locale: 'en-US', currency: 'USD',
-  analyticsConsent: 'granted', // no cookie banner on this site
-});
-```
-
-It works like a Google Consent Mode `default` state:
-
-- analytics is on from the first page view, for every visitor;
-- a refusal coming from a consent platform present on the page still wins: a Google Consent Mode `update` set to `denied`, or OneTrust loaded without the performance group (`C0002`), turns analytics off for that visitor;
-- `window.dialog.audit.consent` reports `detectedCmp: 'declared'` when the option is what enabled analytics.
-
-Whether consent can be assumed for your visitors is your compliance decision. Omit the option to keep the default detection.
-
 ### Disabling add-to-cart
 
 Some sessions must hide purchasing actions — for example a B2B storefront that hides its own add-to-cart when a B2B customer is logged in. Pass the optional `disableAddToCart: true` constructor flag (type `boolean`, default `false`) to suppress Dialog add-to-cart for that widget instance/session:
@@ -442,7 +420,7 @@ For Shopify, use `window.Shopify.country` as the country. Controller options are
 
 Analytics send each product hit's `id` (the product id) as `product_id`; `navigate` receives `controller.productUrl(hit)`: the hit's `_display.url`, a relative one resolved under `storefrontRoot`.
 
-**Dialog event catalogue.** Next to these callbacks, the controller pushes search's catalogue events onto `window.dialogLayer` (see `@askdialog/dialog-sdk/events`), with `feature: 'search'` and the component of its surface: `search_bar` for `autocomplete`, `search_page`, `ai_bar`. `open()` sends `dialog_component_open`. `dialog_product_list_view` reports, with `list_type: 'search_results'` and the result's `query_id`, the products whose element was half visible for one continuous second, each with its one-based rank as `index`; a result without hits reports `items: []` only once the element given to `observeEmptyState` (`hits.observeEmpty`) meets the same rule. By default, `selectHit` sends `dialog_product_click` with the product and its rank, at once, without counting it as seen. The legacy callbacks keep their payloads and behaviour (a selection still forces its impression, an empty result reports at once), with `catalogue_tracked: true` added so that a bridge translating them into catalogue events skips them. The retired `smart_discovery` surface sends no catalogue event and no `catalogue_tracked`.
+**Dialog event catalogue.** Next to these callbacks, the controller pushes search's catalogue events onto `window.dialogDataLayer` (see `@askdialog/dialog-sdk/events`), with `feature: 'search'` and the component of its surface: `search_bar` for `autocomplete`, `search_page`, `ai_bar`. `open()` sends `dialog_component_open`. `dialog_product_list_view` reports, with `list_type: 'search_results'` and the result's `query_id`, the products whose element was half visible for one continuous second, each with its one-based rank as `index`; a result without hits reports `items: []` only once the element given to `observeEmptyState` (`hits.observeEmpty`) meets the same rule. By default, `selectHit` sends `dialog_product_click` with the product and its rank, at once, without counting it as seen. The legacy callbacks keep their payloads and behaviour (a selection still forces its impression, an empty result reports at once), with `catalogue_tracked: true` added so that a bridge translating them into catalogue events skips them. The retired `smart_discovery` surface sends no catalogue event and no `catalogue_tracked`.
 
 For an add to cart, call `hits.select(index, { addToCart: true })` or `controller.selectHit(index, { addToCart: true })` to record the legacy selection without sending `dialog_product_click` or calling the configured `navigate` callback.
 
@@ -671,49 +649,29 @@ const client = new Dialog({
 
 ### Tracking
 
-Our SDK includes a tracking system to monitor user interactions in your purchase flow.
+The assistant tracks its own interactions. Use `client.track(name, params)` for storefront commerce events from your site.
 
-#### Automatic Tracking
+```ts
+import { Dialog } from '@askdialog/dialog-sdk';
 
-When a user interacts with our assistant and clicks on an "Add to Cart" CTA, it automatically triggers the previously configured `addToCart` callback (see "Client Instantiation" section). These events are tracked internally by our system.
+const client = new Dialog({ apiKey: 'YOUR_API_KEY', locale: 'en-US', currency: 'USD' });
 
-#### Manual Tracking
+// Pass the shopper's choice when it becomes known and whenever it changes.
+client.consent(true);
 
-However, we cannot automatically detect cart additions or checkout completions that occur **after** using our assistant. To get accurate data in your Dialog dashboards, you should use the following tracking methods:
-
-#### Available Methods
-
-```typescript
-
-client.registerAddToCartEvent({
-    productId: 'ProductIdentifier', // {string} - Required
-    quantity: 1, // {number} - Required
-    currency: 'EUR', // {string} - Optional
-    variantId: 'VariantIdentifier', // {string} - Optional
-    price: '12.00' // {string} - Optional
-});
-
-// Checkout is order-level: call ONCE per completed order with the order total.
-// `orderValue` is what the "Revenue generated" dashboard reads.
-// Do NOT call this per line item — without an order total, revenue resolves to 0.
-client.registerSubmitCheckoutEvent({
-    orderValue: 59.98, // {number} - Required - the order total
-    currency: 'EUR', // {string} - Optional
-    transactionId: 'OrderIdentifier', // {string} - Optional - order id, used to de-duplicate reloads
-    items: [ // {array} - Optional - line items, for product-level attribution only
-        { productId: 'ProductIdentifier', quantity: 1, price: 29.99, variantId: 'VariantIdentifier' },
-    ],
-});
-
-// Deprecated per-line signature — still accepted for backward compatibility,
-// but carries no order total so revenue cannot be computed. Prefer the call above.
-client.registerSubmitCheckoutEvent({
-    productId: 'ProductIdentifier',
-    quantity: 1,
-    price: '12.00',
-    currency: 'EUR',
+// Call when the shopper adds an item to the cart.
+client.track('add_to_cart', {
+  currency: 'USD',
+  value: 29.99,
+  items: [{ item_id: 'SKU-1', price: 29.99, quantity: 1 }],
 });
 ```
+
+`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. The deprecated `analyticsConsent: 'granted'` option also grants storefront consent at construction. Keep it if the assistant relies on it for its own consent. Pass `pageViews: false` to the constructor if another integration already sends page views.
+
+Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. For purchases, map `orderValue` to `value` and `transactionId` to `transaction_id`. In both events, map `productId` to `items[].item_id` and `variantId` to `items[].item_variant`.
+
+See the [SDK tracking guide](https://docs.askdialog.com/tracking/sdk-custom/) for assistant tracking.
 
 #### Impressions
 
@@ -735,9 +693,9 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogLayer`. Nothing is checked in the browser.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogDataLayer`. Nothing is checked in the browser.
 
-The emitter passes `feature` and `component` on every event, plus the event's own properties. The UI bundle reads the event from `window.dialogLayer` and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The SDK's `client.track()` also puts `dialog_*` events on this layer. The widget reads these event objects and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
@@ -775,7 +733,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 
 Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
 
-**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that emits both for the same action sets `catalogue_tracked: true` on the legacy copy. The `dialogLayer` receiver strips the marker before PostHog capture and skips translation of that copy. The catalogue event goes to the collector through the tracker.
+**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that emits both for the same action sets `catalogue_tracked: true` on the legacy copy. The widget strips the marker before PostHog capture and skips translation of that copy. The catalogue event goes to the collector through the tracker.
 
 #### Listen for Assistant Events
 
