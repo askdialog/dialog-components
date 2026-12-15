@@ -1,5 +1,15 @@
 # @askdialog/dialog-sdk
 
+## 3.20.0
+
+### Minor Changes
+
+- 447dc6e: `DialogEventComponent` gains `CartPanel` (`cart_panel`), the assistant panel in the cart drawer, accepted as the `component` of every Dialog catalogue event. The other components and events are unchanged.
+
+### Patch Changes
+
+- 23f78d6: Document when Dialog events fire, what their values mean, and how the storefront tracker sends them.
+
 ## 3.19.0
 
 ### Minor Changes
