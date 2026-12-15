@@ -88,7 +88,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@askdialog/tracker": "^0.3.0",
+    "@askdialog/tracker": "workspace:^",
     "uuidv7": "^1.0.2"
   }
 }
