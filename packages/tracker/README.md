@@ -24,7 +24,7 @@ track("add_to_cart", {
 
 ## Script tag
 
-Define `dialogTrack()` in your page before loading the script.
+This snippet requires tracker 0.4.0 on the CDN. Define `dialogTrack()` in your page before loading the script.
 
 ```html
 <script>
@@ -52,10 +52,10 @@ The script replays queued commands in order and handles new pushes as they arriv
 
 ## Events, consent and page views
 
-- `track(name, params)` and the script's `event` command accept GA4 commerce events and names starting with `dialog_`.
-- Tracking sends events and writes identifiers only after consent is granted. Events wait while consent is pending. Denial clears the queue.
-- Page views are automatic at startup and when history navigation changes the URL. Set `pageViews: false` in the `init` options if another integration sends them.
-- npm, the script and the SDK share one tracker per page. The first valid initialization sets the options.
+- `track(name, params)` and the script's `event` command accept names starting with `dialog_` and nine GA4 commerce events (`view_item_list`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`).
+- Page views are automatic at startup and when history navigation changes the URL. A manual `page_view` logs a warning and sends nothing. Set `pageViews: false` in the `init` options if another integration sends page views.
+- npm, the script and the SDK share one tracker and consent state per page. The first valid initialization sets the options. While consent is pending, up to 50 events wait and the tracker writes no identifiers. Denial clears the queue. Withdrawing consent after a grant on the same page also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab ID.
+- Use one producer per event. If GTM already sends a commerce event, use GTM alone for it.
 
 See the [tracking overview](https://docs.askdialog.com/tracking/) for integration guidance.
 

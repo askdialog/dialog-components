@@ -667,9 +667,9 @@ client.track('add_to_cart', {
 });
 ```
 
-`new Dialog(...)` starts the storefront tracker. It sends events only after `client.consent(true)`. Pass `pageViews: false` to the constructor if another integration already sends page views.
+`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. The deprecated `analyticsConsent: 'granted'` option also grants storefront consent at construction. Keep it if the assistant relies on it for its own consent. Pass `pageViews: false` to the constructor if another integration already sends page views.
 
-Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. Use `consent()` in place of `analyticsConsent` for storefront tracking. Keep `analyticsConsent: 'granted'` if the assistant relies on that option for its own consent.
+Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. For purchases, map `orderValue` to `value` and `transactionId` to `transaction_id`. In both events, map `productId` to `items[].item_id` and `variantId` to `items[].item_variant`.
 
 See the [SDK tracking guide](https://docs.askdialog.com/tracking/sdk-custom/) for assistant tracking.
 
