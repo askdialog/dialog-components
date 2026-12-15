@@ -23,8 +23,9 @@ export interface ProductQuestionClickedProperties {
   /** The `recommendationId` of the response that picked the question, null when none. */
   recommendation_id: string | null;
   /**
-   * Set alongside `dialog_product_question_click` for the same action.
-   * The marked copy goes to PostHog without this property.
+   * Set by a surface that also sends `dialog_product_question_click` for the same action:
+   * the `dialogLayer` receiver sends this copy to PostHog only, without this property,
+   * and does not translate it into a catalogue event.
    */
   catalogue_tracked?: true;
 }
