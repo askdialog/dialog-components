@@ -1,5 +1,13 @@
 # @askdialog/dialog-sdk
 
+## 3.20.1
+
+### Patch Changes
+
+- cb1d8a8: Use `window.dialogDataLayer` for tracker script commands and SDK event objects. Pass `init`, `consent` and `event` commands as arrays or argument lists. Use `event` for script events and `track()` for npm and SDK calls.
+- Updated dependencies [cb1d8a8]
+  - @askdialog/tracker@0.4.0
+
 ## 3.20.0
 
 ### Minor Changes
