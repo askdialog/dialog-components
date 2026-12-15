@@ -15,10 +15,11 @@ const targets = (value) =>
 const failures = [];
 const verifyTrackerScript = (dir) => {
   const widgetEvent = { event: 'dialog_product_question_clicked' };
-  const layer = [['track', 'unsupported_preloaded_event'], widgetEvent];
+  const layer = [['event', 'unsupported_preloaded_event'], widgetEvent];
   const warnings = [];
+  const dialog = { instance: {} };
   const context = {
-    window: { dialogLayer: layer },
+    window: { dialogDataLayer: layer, dialog },
     console: { warn: (message) => warnings.push(message) },
   };
   const originalPush = layer.push;
@@ -26,16 +27,22 @@ const verifyTrackerScript = (dir) => {
     const script = readFileSync(join(dir, 'dist/tracker.js'), 'utf8');
     runInNewContext(script, context);
     const wrappedPush = layer.push;
-    assert.notEqual(wrappedPush, originalPush, 'expected a dialogLayer listener');
+    assert.notEqual(wrappedPush, originalPush, 'expected a dialogDataLayer listener');
     assert.equal(warnings.length, 1, 'expected the preloaded command to run');
     assert.match(warnings[0], /unsupported_preloaded_event/);
 
     runInNewContext(script, context);
-    assert.equal(layer.push, wrappedPush, 'expected a single dialogLayer listener');
-    layer.push(['track', 'unsupported_live_event'], widgetEvent);
+    assert.equal(layer.push, wrappedPush, 'expected a single dialogDataLayer listener');
+    runInNewContext(
+      '(function () { window.dialogDataLayer.push(arguments); })("event", "unsupported_live_event")',
+      context,
+    );
+    layer.push(widgetEvent);
     assert.equal(warnings.length, 2, 'expected each command to run once');
     assert.match(warnings[1], /unsupported_live_event/);
+    assert.equal(context.window.dialogDataLayer, layer);
     assert.equal(context.window.dialogLayer, layer);
+    assert.equal(context.window.dialog, dialog);
     assert.equal(layer[1], widgetEvent);
     assert.equal(layer[3], widgetEvent);
     console.log('ok dist/tracker.js (classic script)');

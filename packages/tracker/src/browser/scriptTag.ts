@@ -40,14 +40,31 @@ const handleCommand = (command: unknown): void => {
   }
 };
 
-const watchDialogLayer = (): void => {
+const getDialogDataLayer = (): unknown[] => {
+  const page: Window & {
+    dialogDataLayer?: unknown[];
+    dialogLayer?: unknown[];
+  } = window;
+  const current = page.dialogDataLayer;
+  // Preserve the array already observed by older widgets and tracker scripts.
+  const layer = page.dialogLayer ?? current ?? [];
+  page.dialogDataLayer = page.dialogLayer = layer;
+  if (current !== undefined && current !== layer) {
+    for (const entry of current) {
+      layer.push(entry);
+    }
+  }
+
+  return layer;
+};
+
+const watchDialogDataLayer = (): void => {
+  const layer = getDialogDataLayer();
   const instance = getTrackerInstance();
   if (instance.watchingLayer === true) {
     return;
   }
   instance.watchingLayer = true;
-  const page: Window & { dialogLayer?: unknown[] } = window;
-  const layer = (page.dialogLayer ??= []);
   const push = layer.push.bind(layer);
   let cursor = 0;
   let reading = false;
@@ -80,5 +97,5 @@ const watchDialogLayer = (): void => {
 };
 
 if (typeof window !== "undefined") {
-  watchDialogLayer();
+  watchDialogDataLayer();
 }
