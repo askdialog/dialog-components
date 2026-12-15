@@ -166,7 +166,7 @@ describe("search controller hit tracking", () => {
       ...ENVELOPE,
       items: [{ product_id: "101", position: 13 }],
     });
-    expect(Reflect.get(window, "dialogLayer")).toMatchObject([
+    expect(Reflect.get(window, "dialogDataLayer")).toMatchObject([
       { event: "dialog_product_click", query_id: "qid-1" },
     ]);
     expect(navigate).toHaveBeenCalledWith(
@@ -180,7 +180,7 @@ describe("search controller hit tracking", () => {
     await search(controller);
 
     expect(controller.selectHit(0, { navigate: false })).toBe(false);
-    expect(Reflect.get(window, "dialogLayer")).toMatchObject([
+    expect(Reflect.get(window, "dialogDataLayer")).toMatchObject([
       { event: "dialog_product_click" },
     ]);
     expect(controller.selectHit(1)).toBe(false);
@@ -201,7 +201,7 @@ describe("search controller hit tracking", () => {
     };
     expect(trackViewSearchResults).toHaveBeenCalledExactlyOnceWith(selection);
     expect(trackSelectSearchResult).toHaveBeenCalledExactlyOnceWith(selection);
-    expect(Reflect.get(window, "dialogLayer")).toBeUndefined();
+    expect(Reflect.get(window, "dialogDataLayer")).toBeUndefined();
     expect(navigated).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });

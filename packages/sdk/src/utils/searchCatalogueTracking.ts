@@ -42,7 +42,7 @@ export function createSearchCatalogueTracking(
   surface: SearchSurface,
 ): SearchCatalogueTracking | undefined {
   const component = SURFACE_COMPONENTS[surface];
-  // The catalogue lives on the page's `window.dialogLayer`.
+  // The catalogue lives on the page's `window.dialogDataLayer`.
   if (component === undefined || typeof window === "undefined") {
     return undefined;
   }

@@ -30,7 +30,6 @@ const handleCommand = (command: unknown): void => {
     case "consent":
       consent(command[1] as boolean);
       break;
-    case "track":
     case "event":
       track(
         command[1] as TrackedEventName,
@@ -40,14 +39,14 @@ const handleCommand = (command: unknown): void => {
   }
 };
 
-const watchDialogLayer = (): void => {
+const watchDialogDataLayer = (): void => {
   const instance = getTrackerInstance();
   if (instance.watchingLayer === true) {
     return;
   }
   instance.watchingLayer = true;
-  const page: Window & { dialogLayer?: unknown[] } = window;
-  const layer = (page.dialogLayer ??= []);
+  const page: Window & { dialogDataLayer?: unknown[] } = window;
+  const layer = (page.dialogDataLayer ??= []);
   const push = layer.push.bind(layer);
   let cursor = 0;
   let reading = false;
@@ -80,5 +79,5 @@ const watchDialogLayer = (): void => {
 };
 
 if (typeof window !== "undefined") {
-  watchDialogLayer();
+  watchDialogDataLayer();
 }
