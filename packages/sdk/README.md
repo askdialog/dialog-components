@@ -735,9 +735,9 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogLayer`, which the Dialog widget sends on. Nothing is checked in the browser.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogLayer`. Nothing is checked in the browser.
 
-The emitter passes `feature` and `component` on every event, plus the event's own properties. The widget adds `locale`, `country_code` and `page_product_id`: never pass them. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
+The emitter passes `feature` and `component` on every event, plus the event's own properties. The UI bundle reads the event from `window.dialogLayer` and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
@@ -775,7 +775,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 
 Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
 
-**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that sends both for the same action sets `catalogue_tracked: true` on the legacy copy: the widget sends that copy to PostHog only, without the marker, and leaves the collector to the new event.
+**Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that emits both for the same action sets `catalogue_tracked: true` on the legacy copy. The `dialogLayer` receiver strips the marker before PostHog capture and skips translation of that copy. The catalogue event goes to the collector through the tracker.
 
 #### Listen for Assistant Events
 

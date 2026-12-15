@@ -1,7 +1,8 @@
 import type { DialogEventLinkType, DialogEventLocation } from "./values";
 
 /**
- * A component opened: the AI Bar unfolds, the modal or the search opens.
+ * Sent when the AI Bar unfolds, the modal opens, or search opens.
+ * An opening from a Dialog link also carries `link_type` and `link_content`.
  */
 export const COMPONENT_OPEN = "dialog_component_open";
 

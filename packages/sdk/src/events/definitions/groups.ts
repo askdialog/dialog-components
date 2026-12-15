@@ -13,7 +13,12 @@ export interface FlowProperties {
 
 export interface FlowStepProperties extends FlowProperties {
   step_type: DialogEventStepType;
-  /** 1-based. */
+  /**
+   * Position in the run, starting at 1. Count every step, including a photo the
+   * shopper skips. Omit automatically skipped disabled photo steps from the count.
+   * A form of question cards sent as one message counts as one step. A resumed
+   * run continues the browser's saved count. Without it, send no step events.
+   */
   step_number: number;
 }
 
@@ -34,7 +39,11 @@ export interface DialogEventItem {
   index?: number;
 }
 
-/** The list a product comes from, by the server identifier of what produced it. */
+/**
+ * The product's original list, including when the shopper opens its details.
+ * Recommendations and comparisons carry `message_id`, search results carry
+ * `query_id`, and cross-sell lists carry neither identifier.
+ */
 export type ProductListProperties = { flow_id?: string } & (
   | {
       list_type:

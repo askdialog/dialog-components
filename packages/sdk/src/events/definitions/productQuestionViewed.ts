@@ -1,6 +1,10 @@
 // LEGACY: do not use in new code, send PRODUCT_QUESTION_VIEW instead.
 // Today's PostHog event, kept for the blocks and the SDK versions that still send it.
-/** @deprecated Use `dialog_product_question_view`. */
+/**
+ * Sent to PostHog when at least half the product question is visible for one
+ * continuous second, once per page display.
+ * @deprecated Use `dialog_product_question_view`.
+ */
 export const PRODUCT_QUESTION_VIEWED = "dialog_product_question_viewed";
 
 /**
@@ -21,7 +25,8 @@ export interface ProductQuestionViewedProperties {
   recommendation_id: string | null;
   /**
    * Set by a surface that also sends `dialog_product_question_view` for the same action:
-   * the widget then sends this copy to PostHog only, without this property.
+   * the `dialogLayer` receiver sends this copy to PostHog only, without this property,
+   * and does not translate it into a catalogue event.
    */
   catalogue_tracked?: true;
 }
