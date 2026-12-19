@@ -46,11 +46,10 @@ beforeEach(() => {
       ),
     );
   });
-  controller = create();
 });
 
-const create = (initialVisitor?: PreparedSearchVisitor): SearchController =>
-  createSearchController({
+const start = (initialVisitor?: PreparedSearchVisitor): void => {
+  controller = createSearchController({
     initialVisitor,
     language: "fr",
     country: "BE",
@@ -64,6 +63,8 @@ const create = (initialVisitor?: PreparedSearchVisitor): SearchController =>
       trackSelectSearchResult: vi.fn(),
     },
   });
+  controller.search();
+};
 
 afterEach(() => {
   controller.dispose();
@@ -79,7 +80,7 @@ it("cancels both pending reads on withdrawal before the first send", async () =>
     .mockResolvedValue(page)
     .mockReturnValueOnce(pending.promise)
     .mockReturnValueOnce(pending.promise);
-  controller.search();
+  start();
   expect(identifiers).toHaveBeenCalledTimes(2);
   expect(onVisitorChange).toHaveBeenCalledOnce();
   consent(false);
@@ -95,7 +96,7 @@ it("clears visible results during typing without interrupting the new query", as
     ...page,
     dialog_visitor_id: visitor,
   });
-  controller.search();
+  start();
   await vi.advanceTimersByTimeAsync(0);
   expect(controller.getSnapshot().results.products).toBeDefined();
   controller.setSearchState({ [index]: { query: "s" } });
@@ -116,7 +117,6 @@ it("clears visible results during typing without interrupting the new query", as
 it.each(["withdrawal", "timeout", "partial"])(
   "bounds anonymous fallback after startup succeeds but header rechecks stall on %s",
   async (change) => {
-    controller.dispose();
     vi.mocked(waitForVisitorId).mockResolvedValueOnce(visitor);
     vi.mocked(identifiers).mockImplementation(() => new Promise(() => {}));
     if (change === "partial") {
@@ -125,8 +125,7 @@ it.each(["withdrawal", "timeout", "partial"])(
         dialog_visitor_id: visitor,
       });
     }
-    controller = create(prepareSearchVisitor("shirt"));
-    controller.search();
+    start(prepareSearchVisitor("shirt"));
     await vi.advanceTimersByTimeAsync(12);
     expect(identifiers).toHaveBeenCalledTimes(2);
     if (change === "withdrawal") {
