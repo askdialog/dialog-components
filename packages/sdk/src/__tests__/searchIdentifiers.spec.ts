@@ -86,3 +86,20 @@ it("uses the matching visitor until consent is withdrawn during a read", async (
   expect(sent[1]).not.toHaveProperty("dialog-visitor-id");
   expect(sent[1]).not.toHaveProperty("dialog-session-id");
 });
+
+it("cancels both pending sends even with a shared context", async () => {
+  const controller = new AbortController();
+  const options = {
+    signal: controller.signal,
+    requestContext: { visitorId: null },
+  };
+
+  const hits = searchLexical("key", products, options);
+  const facets = searchLexicalFacets("key", counts, options);
+  controller.abort();
+
+  await expect(hits).rejects.toBe(controller.signal.reason);
+  await expect(facets).rejects.toBe(controller.signal.reason);
+  await identifiers();
+  expect(sent).toHaveLength(0);
+});
