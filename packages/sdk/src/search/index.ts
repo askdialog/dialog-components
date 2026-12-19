@@ -1,6 +1,8 @@
-// The search controller and connectors, exported by the SDK root and by its
-// `@askdialog/dialog-sdk/search` alias.
 export { createSearchController } from "./createSearchController";
+export {
+  prepareSearchVisitor,
+  type PreparedSearchVisitor,
+} from "./prepareSearchVisitor";
 export { createSearchDraft } from "./createSearchDraft";
 export { loadMerchantConfig, storedMerchantConfig } from "./merchantConfig";
 export type {
@@ -107,7 +109,6 @@ export {
   type CurrentRefinementsRenderState,
 } from "./connectCurrentRefinements";
 
-// Types the controller's snapshot and options are built from.
 export type { SearchBusinessRanking } from "../types/dialogConfig";
 export type {
   SearchAiMoney,

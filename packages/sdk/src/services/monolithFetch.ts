@@ -1,12 +1,34 @@
 import { identifiers } from "@askdialog/tracker";
 import { config } from "../config";
 
+const readBefore = async (deadline: number) => {
+  // Even after a slow config, let local reads finish in this turn.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(
+      () => resolve(undefined),
+      Math.max(0, deadline - performance.now()),
+    );
+  });
+  try {
+    return await Promise.race([identifiers(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const addTrackerHeaders = async (
   headers: Record<string, string>,
+  deadline?: number,
 ): Promise<void> => {
   try {
+    const ids =
+      deadline === undefined ? await identifiers() : await readBefore(deadline);
+    if (ids === undefined) {
+      return;
+    }
     const { page_view_id, dialog_visitor_id, dialog_session_id, window_id } =
-      await identifiers();
+      ids;
     headers["dialog-page-view-id"] = page_view_id;
     if (dialog_visitor_id !== undefined) {
       headers["dialog-visitor-id"] = dialog_visitor_id;
@@ -26,7 +48,13 @@ export const fetchMonolith = (
   apiKey: string,
   path: string,
   init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
-  acceptsVisitor?: (id: string | undefined) => boolean,
+  {
+    acceptsVisitor,
+    deadline,
+  }: {
+    acceptsVisitor?: (id: string | undefined) => boolean;
+    deadline?: number;
+  } = {},
 ): Promise<Response> => {
   const headers: Record<string, string> = {
     ...init?.headers,
@@ -48,7 +76,7 @@ export const fetchMonolith = (
   }
 
   if (signal == null) {
-    return addTrackerHeaders(headers).then(send);
+    return addTrackerHeaders(headers, deadline).then(send);
   }
 
   const listener = new AbortController();
@@ -59,7 +87,7 @@ export const fetchMonolith = (
     });
   });
 
-  return Promise.race([addTrackerHeaders(headers), aborted])
+  return Promise.race([addTrackerHeaders(headers, deadline), aborted])
     .finally(() => listener.abort())
     .then(send);
 };
