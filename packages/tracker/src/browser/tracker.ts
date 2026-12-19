@@ -72,20 +72,54 @@ const flush = (): void => {
   enqueue(() => sendInOrder(destination, events, denialsAtFlush));
 };
 
-// The first init wins.
-export const start = (url: string, apiKey: string): boolean => {
-  if (collector !== undefined) {
-    return false;
+let startup: "pending" | "ready" | "failed" = "pending";
+const listeners = new Set<() => void>();
+
+export const readiness = {
+  current: (): "ready" | "pending" | "unavailable" => {
+    if (consent === "denied" || startup === "failed") {
+      return "unavailable";
+    }
+
+    return startup === "ready" && consent === "granted" ? "ready" : "pending";
+  },
+  subscribe: (listener: () => void): (() => void) => {
+    listeners.add(listener);
+
+    return () => listeners.delete(listener);
+  },
+};
+
+const notify = (): void => listeners.forEach((listener) => listener());
+
+export const failStart = (): void => {
+  if (startup !== "ready") {
+    startup = "failed";
+    notify();
   }
+};
+
+// The first init wins.
+export const start = (
+  url: string,
+  apiKey: string,
+  setupPageViews: () => void,
+): void => {
+  if (collector !== undefined) {
+    return;
+  }
+  startup = "pending";
   collector = { url, apiKey };
   flush();
-
-  return true;
+  setupPageViews();
+  startup = "ready";
+  notify();
 };
 
 export const grantConsent = (): void => {
   consent = "granted";
   flush();
+  notify();
 };
 
 // A banner often reports its default denial before restoring the shopper's choice:
@@ -98,6 +132,7 @@ export const denyConsent = (): void => {
   if (withdrawn) {
     enqueue(forgetDialogIdentity);
   }
+  notify();
 };
 
 export type TrackerIdentifiers = {
