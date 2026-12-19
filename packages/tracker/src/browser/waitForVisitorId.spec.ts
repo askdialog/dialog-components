@@ -130,3 +130,46 @@ it("cancels just one caller before readiness, leaving the other deadline intact"
   expect(await waitForVisitorId(request)).toBeUndefined();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("uses the first tracker's consent across independently loaded bundles", async () => {
+  const script = await import("../index.js");
+  script.init(config);
+  vi.resetModules();
+  const sdk = await import("../index.js");
+  const pending = sdk.waitForVisitorId(options);
+  script.consent(true);
+  expect(await pending).toBe("shopper");
+  sdk.consent(false);
+  expect(await script.identifiers()).toEqual({
+    page_view_id: expect.any(String),
+  });
+});
+
+it("respects the current consent of a tracker without readiness support", async () => {
+  const script = await import("../index.js");
+  script.init(config);
+  const { getTrackerInstance } = await import("./instance.js");
+  delete getTrackerInstance().readiness;
+  vi.resetModules();
+  const sdk = await import("../index.js");
+  expect(await sdk.waitForVisitorId(options)).toBeUndefined();
+  script.consent(true);
+  expect(await sdk.waitForVisitorId(options)).toBe("shopper");
+});
+
+it("rejects a slow legacy read even before the deadline timer can run", async () => {
+  const { waitForVisitorId } = await import("../index.js");
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  vi.stubGlobal("window", {
+    __dialogTracker: {
+      api: {
+        identifiers: async () => {
+          clock.mockReturnValue(options.timeoutMs);
+
+          return { dialog_visitor_id: "late" };
+        },
+      },
+    },
+  });
+  expect(await waitForVisitorId(options)).toBeUndefined();
+});
