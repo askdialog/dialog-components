@@ -412,7 +412,12 @@ controller.dispose();
 | `config` | The merchant config (`{ businessRanking?, searchConfig? }`) when the surface already has it; nothing is then loaded |
 | `texts` | Overrides of the default texts |
 | `initialSearchState` | The search state to start from |
+| `initialVisitor` | Optional result of `prepareSearchVisitor(query)` for a direct link to lexical search results |
 | `routing` | Keep the products entry's query, page and refinements in the URL (see **Routing**) |
+
+**Direct links.** For a non-empty URL query, call `prepareSearchVisitor(query)` once before starting `loadMerchantConfig`. Pass the result as `initialVisitor` when creating the controller, even if URL filters require awaiting the config first. Call `controller.search()` as usual. A custom transport must forward the request options to the SDK. If you abandon the link before creating the controller, call `initialVisitor.cancel()`.
+
+The tracker has up to 32 ms from preparation to supply a consented ID. A ready tracker needs no timer delay. Products and facet counts share the decision, including after a slow config. Missing the deadline keeps this query anonymous. Typing, paging, refinements and retries never start another wait. Replacing the query or disposing the controller cancels the pending search.
 
 The client uses a BCP-47 `locale` such as `fr-FR` for assistant localization. Search controllers and React/Vue hooks require explicit `language` (ISO 639-1) and `country` (the shopper's ISO 3166-1 alpha-2 country), independently of the client locale.
 

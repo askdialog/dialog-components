@@ -19,17 +19,17 @@ import { FilterableAttribute, SearchResults } from "./types";
 interface SearchRunnerOptions extends SearchModeSetup {
   requestConfig: Parameters<typeof buildSearchRequest>[2];
   filterableAttributes: () => readonly FilterableAttribute[];
-  /** Until attributes are known, only products are sent. */
   countsReady: () => boolean;
   onVisitorChange: () => void;
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
-const isAbort = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === "AbortError";
+const ignoreError = (error: unknown, superseded: boolean): boolean =>
+  superseded || (error instanceof DOMException && error.name === "AbortError");
 
 export const createSearchRunner = ({
   transport,
+  initialVisitor,
   requestConfig,
   sections,
   filterableAttributes,
@@ -41,11 +41,8 @@ export const createSearchRunner = ({
   onVisitorChange,
 }: SearchRunnerOptions): {
   run: (entry: ReadIndexState) => Promise<void>;
-  /** Abort the products request; counts on their way go on, unless the next search asks others. */
   cancel: (nextQuery?: string) => void;
-  /** Abort both requests and forget the counts. */
   stop: () => void;
-  /** Send deferred counts or reapply refinements after config loads. */
   refresh: () => void;
   failed: () => ReadIndexState | undefined;
 } => {
@@ -54,7 +51,7 @@ export const createSearchRunner = ({
   let failed: ReadIndexState | undefined;
   let last: ReadIndexState | undefined;
   let counts: SearchFacetCounts | undefined;
-  const visitors = createQueryVisitors((active) => invalidate(active));
+  const visitors = createQueryVisitors(initialVisitor, invalidate);
   const facetCounts =
     facetsTransport === undefined
       ? undefined
@@ -78,11 +75,14 @@ export const createSearchRunner = ({
       filterableAttributes(),
     );
 
-  const prepareQuery = (products: ProductsQuery): SearchOptions => {
+  const prepareQuery = (
+    products: ProductsQuery,
+    initial?: Awaited<typeof visitors.ready>,
+  ): SearchOptions => {
     if (mode === "ai") {
       return {};
     }
-    const requestContext = visitors.prepare(products.query);
+    const requestContext = visitors.prepare(products.query, initial);
     if (countsReady()) {
       facetCounts?.request(products, requestContext);
     }
@@ -90,7 +90,7 @@ export const createSearchRunner = ({
     return { requestContext };
   };
 
-  const invalidate = (active: boolean): void => {
+  function invalidate(active: boolean): void {
     const entry = active ? last : undefined;
     if (active) {
       cancel();
@@ -102,7 +102,7 @@ export const createSearchRunner = ({
     if (entry !== undefined && id === requestId) {
       void run(entry);
     }
-  };
+  }
 
   const forgetCounts = (): void => {
     facetCounts?.stop();
@@ -135,19 +135,20 @@ export const createSearchRunner = ({
 
       return;
     }
+    const id = requestId;
+    const requested = requestedSections(query, sections);
+    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
+    const initial =
+      visitors.ready === undefined ? undefined : await visitors.ready;
+    if (id !== requestId) {
+      return;
+    }
     const controller = new AbortController();
     abortController = controller;
     last = entry;
-    const id = requestId;
-    const requested = requestedSections(query, sections);
     const products = queryOf(entry);
     const request = buildSearchRequest(products, requested, requestConfig);
-
-    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
-    if (id !== requestId) {
-      return; // A subscriber cancelled it while notified.
-    }
-    const options = prepareQuery(products);
+    const options = prepareQuery(products, initial);
     if (id !== requestId) {
       return;
     }
@@ -179,7 +180,7 @@ export const createSearchRunner = ({
         ),
       );
     } catch (error) {
-      if (isAbort(error) || id !== requestId) {
+      if (ignoreError(error, id !== requestId)) {
         return; // Cancellation and superseded requests are not search errors.
       }
       failed = entry;

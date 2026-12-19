@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import { consent, identifiers, onVisitorChange } from "@askdialog/tracker";
+import {
+  consent,
+  identifiers,
+  onVisitorChange,
+  waitForVisitorId,
+} from "@askdialog/tracker";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSearchController } from "../search/createSearchController";
+import {
+  PreparedSearchVisitor,
+  prepareSearchVisitor,
+} from "../search/prepareSearchVisitor";
 import { SearchController } from "../search/types";
 
 vi.mock("@askdialog/tracker", { spy: true });
@@ -37,7 +46,12 @@ beforeEach(() => {
       ),
     );
   });
-  controller = createSearchController({
+  controller = create();
+});
+
+const create = (initialVisitor?: PreparedSearchVisitor): SearchController =>
+  createSearchController({
+    initialVisitor,
     language: "fr",
     country: "BE",
     apiKey: "key",
@@ -50,7 +64,6 @@ beforeEach(() => {
       trackSelectSearchResult: vi.fn(),
     },
   });
-});
 
 afterEach(() => {
   controller.dispose();
@@ -99,3 +112,31 @@ it("clears visible results during typing without interrupting the new query", as
   await vi.advanceTimersByTimeAsync(0);
   expect(identifiers).toHaveBeenCalledTimes(4);
 });
+
+it.each(["withdrawal", "timeout", "partial"])(
+  "bounds anonymous fallback after startup succeeds but header rechecks stall on %s",
+  async (change) => {
+    controller.dispose();
+    vi.mocked(waitForVisitorId).mockResolvedValueOnce(visitor);
+    vi.mocked(identifiers).mockImplementation(() => new Promise(() => {}));
+    if (change === "partial") {
+      vi.mocked(identifiers).mockResolvedValueOnce({
+        ...page,
+        dialog_visitor_id: visitor,
+      });
+    }
+    controller = create(prepareSearchVisitor("shirt"));
+    controller.search();
+    await vi.advanceTimersByTimeAsync(12);
+    expect(identifiers).toHaveBeenCalledTimes(2);
+    if (change === "withdrawal") {
+      consent(false);
+    }
+    await vi.advanceTimersByTimeAsync(20);
+    expect(sent).toEqual(
+      change === "partial" ? [visitor, null, null] : [null, null],
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(identifiers).toHaveBeenCalledTimes(change === "withdrawal" ? 4 : 2);
+  },
+);
