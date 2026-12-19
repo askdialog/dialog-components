@@ -40,7 +40,7 @@ export const waitForVisitorId = ({
     const check = (): void => {
       // Older page trackers expose only the immediate consent-checked read.
       const state = readiness?.current() ?? "ready";
-      if (state === "denied" || performance.now() >= deadline) {
+      if (state === "unavailable" || performance.now() >= deadline) {
         cancel();
       } else if (state === "ready" && !reading) {
         void read();

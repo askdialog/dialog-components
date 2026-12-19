@@ -72,12 +72,13 @@ const flush = (): void => {
   enqueue(() => sendInOrder(destination, events, denialsAtFlush));
 };
 
+let startupFailed = false;
 const listeners = new Set<() => void>();
 
 export const readiness = {
-  current: (): "ready" | "pending" | "denied" => {
-    if (consent === "denied") {
-      return "denied";
+  current: (): "ready" | "pending" | "unavailable" => {
+    if (consent === "denied" || startupFailed) {
+      return "unavailable";
     }
 
     return collector !== undefined && consent === "granted"
@@ -93,11 +94,19 @@ export const readiness = {
 
 const notify = (): void => listeners.forEach((listener) => listener());
 
+export const failStart = (): void => {
+  if (collector === undefined) {
+    startupFailed = true;
+    notify();
+  }
+};
+
 // The first init wins.
 export const start = (url: string, apiKey: string): boolean => {
   if (collector !== undefined) {
     return false;
   }
+  startupFailed = false;
   collector = { url, apiKey };
   flush();
   notify();
