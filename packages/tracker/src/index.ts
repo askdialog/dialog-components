@@ -18,3 +18,34 @@ export {
   waitForVisitorId,
   type VisitorIdOptions,
 } from "./browser/waitForVisitorId.js";
+
+/** Notify on loss of readiness or a changed visitor in subsequent identifier reads. */
+export const onVisitorChange = (listener: () => void): (() => void) => {
+  const { readiness, subscribeVisitor } = getTrackerInstance();
+  let previous: string | undefined;
+  const report = (): void => {
+    try {
+      listener();
+    } catch {
+      // A subscriber must not interrupt consent or another caller's read.
+    }
+  };
+  const stopReading = subscribeVisitor?.((current) => {
+    const changed = previous !== undefined && current !== previous;
+    previous = current;
+    if (changed) {
+      report();
+    }
+  });
+  const stopWatching = readiness?.subscribe(() => {
+    if (readiness.current() === "unavailable") {
+      previous = undefined;
+      report();
+    }
+  });
+
+  return () => {
+    stopReading?.();
+    stopWatching?.();
+  };
+};

@@ -1,7 +1,4 @@
-import {
-  createQueryVisitor,
-  initialRequestContext,
-} from "../services/queryVisitor";
+import { createQueryVisitors } from "../services/queryVisitor";
 import { SearchFacetCounts, SearchOptions } from "../types/search";
 import { SearchStatus } from "../types/searchController";
 import {
@@ -22,8 +19,8 @@ import { FilterableAttribute, SearchResults } from "./types";
 interface SearchRunnerOptions extends SearchModeSetup {
   requestConfig: Parameters<typeof buildSearchRequest>[2];
   filterableAttributes: () => readonly FilterableAttribute[];
-  /** Until attributes are known, only products are sent. */
   countsReady: () => boolean;
+  onVisitorChange: () => void;
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
@@ -41,13 +38,11 @@ export const createSearchRunner = ({
   minQueryLength,
   mode,
   onResults,
+  onVisitorChange,
 }: SearchRunnerOptions): {
   run: (entry: ReadIndexState) => Promise<void>;
-  /** Abort the products request; counts on their way go on, unless the next search asks others. */
   cancel: (nextQuery?: string) => void;
-  /** Abort both requests and forget the counts. */
   stop: () => void;
-  /** Send deferred counts or reapply refinements after config loads. */
   refresh: () => void;
   failed: () => ReadIndexState | undefined;
 } => {
@@ -56,7 +51,7 @@ export const createSearchRunner = ({
   let failed: ReadIndexState | undefined;
   let last: ReadIndexState | undefined;
   let counts: SearchFacetCounts | undefined;
-  let visitor: ReturnType<typeof createQueryVisitor> | undefined;
+  const visitors = createQueryVisitors(initialVisitor, invalidate);
   const facetCounts =
     facetsTransport === undefined
       ? undefined
@@ -82,16 +77,12 @@ export const createSearchRunner = ({
 
   const prepareQuery = (
     products: ProductsQuery,
-    initial?: { visitorId: string | null; deadline: number },
+    initial?: Awaited<typeof visitors.ready>,
   ): SearchOptions => {
     if (mode === "ai") {
       return {};
     }
-    visitor ??= createQueryVisitor(products.query, initial?.visitorId);
-    const requestContext = initialRequestContext(
-      visitor.context,
-      initial?.deadline,
-    );
+    const requestContext = visitors.prepare(products.query, initial);
     if (countsReady()) {
       facetCounts?.request(products, requestContext);
     }
@@ -99,20 +90,28 @@ export const createSearchRunner = ({
     return { requestContext };
   };
 
-  const forgetQuery = (): void => {
-    initialVisitor?.cancel();
-    initialVisitor = undefined;
+  function invalidate(active: boolean): void {
+    const entry = active ? last : undefined;
+    if (active) {
+      cancel();
+      forgetCounts();
+    }
+    const id = requestId;
+    onVisitorChange();
+    onResults(() => ({ status: SearchStatus.IDLE }));
+    if (entry !== undefined && id === requestId) {
+      void run(entry);
+    }
+  }
+
+  const forgetCounts = (): void => {
     facetCounts?.stop();
     counts = undefined;
-    visitor = undefined;
   };
 
   const cancel = (nextQuery?: string): void => {
-    if (
-      nextQuery !== undefined &&
-      nextQuery.trim() !== (visitor?.query ?? initialVisitor?.query)
-    ) {
-      forgetQuery();
+    if (nextQuery !== undefined && visitors.forget(nextQuery)) {
+      forgetCounts();
     }
     requestId += 1;
     failed = undefined;
@@ -123,7 +122,8 @@ export const createSearchRunner = ({
 
   const stop = (): void => {
     cancel();
-    forgetQuery();
+    visitors.stop();
+    forgetCounts();
   };
 
   const run = async (entry: ReadIndexState): Promise<void> => {
@@ -139,11 +139,10 @@ export const createSearchRunner = ({
     const requested = requestedSections(query, sections);
     onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
     const initial =
-      initialVisitor === undefined ? undefined : await initialVisitor.ready;
+      visitors.ready === undefined ? undefined : await visitors.ready;
     if (id !== requestId) {
       return;
     }
-    initialVisitor = undefined;
     const controller = new AbortController();
     abortController = controller;
     last = entry;
@@ -166,6 +165,7 @@ export const createSearchRunner = ({
         requested,
         requestConfig,
       );
+      visitors.display();
       onResults(() =>
         withCounts(
           {

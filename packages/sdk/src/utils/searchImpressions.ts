@@ -20,7 +20,7 @@ export interface SearchImpressionTracker {
   /** Record and flush an impression without waiting for visibility. */
   forceImpression(item: SearchResultItem): void;
   flush(): void;
-  disconnect(): void;
+  disconnect(mode?: "discard"): void;
 }
 
 /** Search result views under the Dialog impression rule, one per product and per response. */
@@ -76,6 +76,11 @@ export function createSearchImpressionTracker({
       impressions.flush();
     },
     flush: impressions.flush,
-    disconnect: impressions.disconnect,
+    disconnect(mode) {
+      if (mode === "discard") {
+        envelope = undefined;
+      }
+      impressions.disconnect();
+    },
   };
 }

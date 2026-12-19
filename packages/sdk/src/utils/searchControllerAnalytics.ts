@@ -25,7 +25,7 @@ export interface ControllerAnalyticsBinding {
     index: number,
     addToCart?: boolean,
   ): void;
-  close(): void;
+  close(mode?: "discard"): void;
   dispose(): void;
 }
 
@@ -106,12 +106,11 @@ export function createControllerAnalytics(
       tracker().forceImpression(item);
       analytics.trackSelectSearchResult({ ...envelope, items: [item] });
     },
-    close() {
-      // Emit qualified impressions, drop the rest; the next response starts a new tracker.
-      impressions?.disconnect();
+    close(mode) {
+      impressions?.disconnect(mode);
       impressions = undefined;
       envelope = undefined;
-      catalogue?.close();
+      catalogue?.close(mode);
     },
     dispose() {
       impressions?.disconnect();

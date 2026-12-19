@@ -1,6 +1,8 @@
 import { identifiers } from "@askdialog/tracker";
 import { config } from "../config";
 
+export type ReadDeadline = number | "expired";
+
 const readBefore = async (deadline: number) => {
   // Even after a slow config, let local reads finish in this turn.
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -19,13 +21,16 @@ const readBefore = async (deadline: number) => {
 
 const addTrackerHeaders = async (
   headers: Record<string, string>,
-  deadline?: number,
-): Promise<void> => {
+  deadline?: ReadDeadline,
+): Promise<"expired" | undefined> => {
+  if (deadline === "expired") {
+    return "expired";
+  }
   try {
     const ids =
       deadline === undefined ? await identifiers() : await readBefore(deadline);
     if (ids === undefined) {
-      return;
+      return "expired";
     }
     const { page_view_id, dialog_visitor_id, dialog_session_id, window_id } =
       ids;
@@ -52,8 +57,8 @@ export const fetchMonolith = (
     acceptsVisitor,
     deadline,
   }: {
-    acceptsVisitor?: (id: string | undefined) => boolean;
-    deadline?: number;
+    acceptsVisitor?: (id: string | undefined, expired: boolean) => boolean;
+    deadline?: ReadDeadline;
   } = {},
 ): Promise<Response> => {
   const headers: Record<string, string> = {
@@ -61,11 +66,15 @@ export const fetchMonolith = (
     "x-dialog-api-key": apiKey,
   };
   const signal = init?.signal;
-  const send = (): Promise<Response> => {
+  const send = (read?: "expired"): Promise<Response> => {
     if (signal?.aborted === true) {
       return Promise.reject(signal.reason);
     }
-    if (acceptsVisitor?.(headers["dialog-visitor-id"]) === false) {
+    if (
+      acceptsVisitor?.(headers["dialog-visitor-id"], read === "expired") ===
+      false
+    ) {
+      signal?.throwIfAborted();
       delete headers["dialog-visitor-id"];
     }
 
