@@ -19,6 +19,7 @@ import { SearchAppearance } from "../types/searchAppearance";
 import { SearchFilters } from "../types/searchFilters";
 import { SearchTexts } from "../utils/searchTexts";
 import { FilterableAttribute, MerchantConfig } from "./merchantConfigTypes";
+import type { PreparedSearchVisitor } from "./prepareSearchVisitor";
 import { SearchRouting } from "./routeUrl";
 
 export type {
@@ -132,12 +133,11 @@ export interface SearchControllerOptions extends SearchFacetsOptions {
   navigate?: (url: string, hit: SearchProductHit) => void;
   /** @deprecated Ignored: every hit's `_display.url` is its link. */
   buildProductUrl?: (hit: SearchProductHit) => string | undefined;
-  /**
-   * The path a relative `_display.url` resolves under, e.g. `/` or `/fr-fr/`
-   * (Shopify's `window.Shopify.routes.root`); default `/`.
-   */
+  /** Resolve relative hit URLs under Shopify's `window.Shopify.routes.root` (default `/`). */
   storefrontRoot?: string;
   initialSearchState?: SearchState;
+  /** A direct link's one bounded wait for the initial lexical query. */
+  initialVisitor?: PreparedSearchVisitor;
   /**
    * Keep the products entry's query, page and refinements in the URL, pushing
    * a history entry on each change but a query's, and follow back and forward.

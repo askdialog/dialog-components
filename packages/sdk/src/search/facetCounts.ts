@@ -8,7 +8,7 @@ import { SearchFacetsFunction } from "../types/searchController";
 import { ProductsQuery } from "../utils/searchFilters";
 import { attributesToRender } from "./connectDynamicWidgets";
 import { PRICE_ATTRIBUTE } from "./merchantConfig";
-import { FilterableAttribute } from "./types";
+import { FilterableAttribute, SearchResults } from "./types";
 
 interface FacetCountsOptions {
   transport: SearchFacetsFunction;
@@ -105,4 +105,23 @@ export const createFacetCounts = ({
   };
 
   return { request, stop };
+};
+
+export const withCounts = (
+  results: SearchResults,
+  counts: SearchFacetCounts | undefined,
+): SearchResults => {
+  const next: { -readonly [Key in keyof SearchResults]: SearchResults[Key] } = {
+    ...results,
+  };
+  delete next.facets;
+  delete next.facetsStats;
+  if (counts !== undefined) {
+    next.facets = counts.facets;
+    if (counts.facetsStats !== undefined) {
+      next.facetsStats = counts.facetsStats;
+    }
+  }
+
+  return next;
 };

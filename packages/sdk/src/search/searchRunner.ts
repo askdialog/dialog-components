@@ -1,4 +1,7 @@
-import { createQueryVisitor } from "../services/queryVisitor";
+import {
+  createQueryVisitor,
+  initialRequestContext,
+} from "../services/queryVisitor";
 import { SearchFacetCounts, SearchOptions } from "../types/search";
 import { SearchStatus } from "../types/searchController";
 import {
@@ -7,7 +10,11 @@ import {
   requestedSections,
 } from "../utils/searchRequests";
 import { ProductsQuery, productsQuery } from "../utils/searchFilters";
-import { countedAttributes, createFacetCounts } from "./facetCounts";
+import {
+  countedAttributes,
+  createFacetCounts,
+  withCounts,
+} from "./facetCounts";
 import { SearchModeSetup } from "./searchMode";
 import { ReadIndexState } from "./searchState";
 import { FilterableAttribute, SearchResults } from "./types";
@@ -20,30 +27,12 @@ interface SearchRunnerOptions extends SearchModeSetup {
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
-const isAbort = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === "AbortError";
-
-const withCounts = (
-  results: SearchResults,
-  counts: SearchFacetCounts | undefined,
-): SearchResults => {
-  const next: { -readonly [Key in keyof SearchResults]: SearchResults[Key] } = {
-    ...results,
-  };
-  delete next.facets;
-  delete next.facetsStats;
-  if (counts !== undefined) {
-    next.facets = counts.facets;
-    if (counts.facetsStats !== undefined) {
-      next.facetsStats = counts.facetsStats;
-    }
-  }
-
-  return next;
-};
+const ignoreError = (error: unknown, superseded: boolean): boolean =>
+  superseded || (error instanceof DOMException && error.name === "AbortError");
 
 export const createSearchRunner = ({
   transport,
+  initialVisitor,
   requestConfig,
   sections,
   filterableAttributes,
@@ -91,12 +80,18 @@ export const createSearchRunner = ({
       filterableAttributes(),
     );
 
-  const prepareQuery = (products: ProductsQuery): SearchOptions => {
+  const prepareQuery = (
+    products: ProductsQuery,
+    initial?: { visitorId: string | null; deadline: number },
+  ): SearchOptions => {
     if (mode === "ai") {
       return {};
     }
-    visitor ??= createQueryVisitor(products.query);
-    const requestContext = visitor.context;
+    visitor ??= createQueryVisitor(products.query, initial?.visitorId);
+    const requestContext = initialRequestContext(
+      visitor.context,
+      initial?.deadline,
+    );
     if (countsReady()) {
       facetCounts?.request(products, requestContext);
     }
@@ -105,13 +100,18 @@ export const createSearchRunner = ({
   };
 
   const forgetQuery = (): void => {
+    initialVisitor?.cancel();
+    initialVisitor = undefined;
     facetCounts?.stop();
     counts = undefined;
     visitor = undefined;
   };
 
   const cancel = (nextQuery?: string): void => {
-    if (nextQuery !== undefined && nextQuery.trim() !== visitor?.query) {
+    if (
+      nextQuery !== undefined &&
+      nextQuery.trim() !== (visitor?.query ?? initialVisitor?.query)
+    ) {
       forgetQuery();
     }
     requestId += 1;
@@ -135,19 +135,21 @@ export const createSearchRunner = ({
 
       return;
     }
+    const id = requestId;
+    const requested = requestedSections(query, sections);
+    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
+    const initial =
+      initialVisitor === undefined ? undefined : await initialVisitor.ready;
+    if (id !== requestId) {
+      return;
+    }
+    initialVisitor = undefined;
     const controller = new AbortController();
     abortController = controller;
     last = entry;
-    const id = requestId;
-    const requested = requestedSections(query, sections);
     const products = queryOf(entry);
     const request = buildSearchRequest(products, requested, requestConfig);
-
-    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
-    if (id !== requestId) {
-      return; // A subscriber cancelled it while notified.
-    }
-    const options = prepareQuery(products);
+    const options = prepareQuery(products, initial);
     if (id !== requestId) {
       return;
     }
@@ -178,7 +180,7 @@ export const createSearchRunner = ({
         ),
       );
     } catch (error) {
-      if (isAbort(error) || id !== requestId) {
+      if (ignoreError(error, id !== requestId)) {
         return; // Cancellation and superseded requests are not search errors.
       }
       failed = entry;

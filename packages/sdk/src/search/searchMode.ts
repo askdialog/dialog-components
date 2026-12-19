@@ -10,6 +10,7 @@ import { SearchControllerOptions, SearchMode } from "./types";
 /** What the mode decides of the requests the controller sends. */
 export interface SearchModeSetup {
   transport: SearchFunction;
+  initialVisitor?: SearchControllerOptions["initialVisitor"];
   sections: SearchControllerOptions["sections"];
   /** A shorter trimmed query, in code points, sends no request. */
   minQueryLength: number;
@@ -57,6 +58,19 @@ const countsTransport = ({
   return (request, options) => searchLexicalFacets(apiKey, request, options);
 };
 
+const initialSearchVisitor = ({
+  mode,
+  initialVisitor,
+}: SearchControllerOptions) => {
+  if (mode === "ai" || initialVisitor?.query === "") {
+    initialVisitor?.cancel();
+
+    return undefined;
+  }
+
+  return initialVisitor;
+};
+
 export const searchModeSetup = (
   options: SearchControllerOptions,
 ): SearchModeSetup => {
@@ -70,6 +84,7 @@ export const searchModeSetup = (
   const facetsTransport = countsTransport(options);
 
   return {
+    initialVisitor: initialSearchVisitor(options),
     transport: transport ?? modeTransport(mode, apiKey),
     sections: ai ? NO_SECTIONS : sections,
     minQueryLength: ai ? AI_MIN_QUERY_LENGTH : 0,
