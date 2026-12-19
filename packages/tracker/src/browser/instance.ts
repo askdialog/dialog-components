@@ -1,9 +1,16 @@
 import { consent, identifiers, init, track } from "./api.js";
+import { readiness, subscribeVisitor } from "./tracker.js";
 
-const localInstance = { api: { consent, identifiers, init, track } };
+const localInstance = {
+  api: { consent, identifiers, init, track },
+  readiness,
+  subscribeVisitor,
+};
 
 interface TrackerInstance {
   api: typeof localInstance.api;
+  readiness?: typeof readiness;
+  subscribeVisitor?: typeof subscribeVisitor;
   watchingLayer?: true;
 }
 

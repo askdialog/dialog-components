@@ -1,4 +1,5 @@
-import { SearchFacetCounts } from "../types/search";
+import { createQueryVisitors } from "../services/queryVisitor";
+import { SearchFacetCounts, SearchOptions } from "../types/search";
 import { SearchStatus } from "../types/searchController";
 import {
   buildSearchRequest,
@@ -6,74 +7,43 @@ import {
   requestedSections,
 } from "../utils/searchRequests";
 import { ProductsQuery, productsQuery } from "../utils/searchFilters";
-import { countedAttributes, createFacetCounts } from "./facetCounts";
+import {
+  countedAttributes,
+  createFacetCounts,
+  withCounts,
+} from "./facetCounts";
 import { SearchModeSetup } from "./searchMode";
 import { ReadIndexState } from "./searchState";
 import { FilterableAttribute, SearchResults } from "./types";
 
 interface SearchRunnerOptions extends SearchModeSetup {
   requestConfig: Parameters<typeof buildSearchRequest>[2];
-  /** Read when each request is built. */
   filterableAttributes: () => readonly FilterableAttribute[];
-  /**
-   * Whether the attributes to count are known; until then a search sends its
-   * hits alone, and `refresh` sends its counts.
-   */
   countsReady: () => boolean;
-  /** Called with each results change; never after `cancel` for that request. */
+  onVisitorChange: () => void;
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
-const isAbort = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === "AbortError";
+const ignoreError = (error: unknown, superseded: boolean): boolean =>
+  superseded || (error instanceof DOMException && error.name === "AbortError");
 
-// The results with these counts in place of the ones they held.
-const withCounts = (
-  results: SearchResults,
-  counts: SearchFacetCounts | undefined,
-): SearchResults => {
-  const next: { -readonly [Key in keyof SearchResults]: SearchResults[Key] } = {
-    ...results,
-  };
-  delete next.facets;
-  delete next.facetsStats;
-  if (counts !== undefined) {
-    next.facets = counts.facets;
-    if (counts.facetsStats !== undefined) {
-      next.facetsStats = counts.facetsStats;
-    }
-  }
-
-  return next;
-};
-
-/**
- * Send one products request at a time: a newer one aborts the previous, a
- * stale answer is dropped. With a counts transport, their counts leave with
- * them, apart: the hits never wait for them.
- */
 export const createSearchRunner = ({
   transport,
+  initialVisitor,
   requestConfig,
   sections,
   filterableAttributes,
   countsReady,
   facetsTransport,
   minQueryLength,
-  sortable,
+  mode,
   onResults,
+  onVisitorChange,
 }: SearchRunnerOptions): {
   run: (entry: ReadIndexState) => Promise<void>;
-  /** Abort the products request; counts on their way go on, unless the next search asks others. */
-  cancel: () => void;
-  /** Abort both requests and forget the counts. */
+  cancel: (nextQuery?: string) => void;
   stop: () => void;
-  /**
-   * Once the search config settles: send the last request again when it
-   * carries refinements, else its counts unless held or on their way.
-   */
   refresh: () => void;
-  /** The last request when it failed, else undefined. */
   failed: () => ReadIndexState | undefined;
 } => {
   let abortController: AbortController | undefined;
@@ -81,6 +51,7 @@ export const createSearchRunner = ({
   let failed: ReadIndexState | undefined;
   let last: ReadIndexState | undefined;
   let counts: SearchFacetCounts | undefined;
+  const visitors = createQueryVisitors(initialVisitor, invalidate);
   const facetCounts =
     facetsTransport === undefined
       ? undefined
@@ -99,19 +70,49 @@ export const createSearchRunner = ({
       {
         ...entry,
         query: entry.query.trim(),
-        sort: sortable ? entry.sort : undefined,
+        sort: mode === "lexical" ? entry.sort : undefined,
       },
       filterableAttributes(),
     );
 
-  // Before the attributes to count are known, `refresh` sends them.
-  const requestCounts = (products: ProductsQuery): void => {
-    if (countsReady()) {
-      facetCounts?.request(products);
+  const prepareQuery = (
+    products: ProductsQuery,
+    initial?: Awaited<typeof visitors.ready>,
+  ): SearchOptions => {
+    if (mode === "ai") {
+      return {};
     }
+    const requestContext = visitors.prepare(products.query, initial);
+    if (countsReady()) {
+      facetCounts?.request(products, requestContext);
+    }
+
+    return { requestContext };
   };
 
-  const cancel = (): void => {
+  function invalidate(active: boolean): void {
+    const entry = active ? last : undefined;
+    if (active) {
+      cancel();
+      forgetCounts();
+    }
+    const id = requestId;
+    onVisitorChange();
+    onResults(() => ({ status: SearchStatus.IDLE }));
+    if (entry !== undefined && id === requestId) {
+      void run(entry);
+    }
+  }
+
+  const forgetCounts = (): void => {
+    facetCounts?.stop();
+    counts = undefined;
+  };
+
+  const cancel = (nextQuery?: string): void => {
+    if (nextQuery !== undefined && visitors.forget(nextQuery)) {
+      forgetCounts();
+    }
     requestId += 1;
     failed = undefined;
     last = undefined;
@@ -121,12 +122,12 @@ export const createSearchRunner = ({
 
   const stop = (): void => {
     cancel();
-    facetCounts?.stop();
-    counts = undefined;
+    visitors.stop();
+    forgetCounts();
   };
 
   const run = async (entry: ReadIndexState): Promise<void> => {
-    cancel();
+    cancel(entry.query);
     const query = entry.query.trim();
     if ([...query].length < minQueryLength) {
       stop();
@@ -134,22 +135,28 @@ export const createSearchRunner = ({
 
       return;
     }
+    const id = requestId;
+    const requested = requestedSections(query, sections);
+    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
+    const initial =
+      visitors.ready === undefined ? undefined : await visitors.ready;
+    if (id !== requestId) {
+      return;
+    }
     const controller = new AbortController();
     abortController = controller;
     last = entry;
-    const id = requestId;
-    const requested = requestedSections(query, sections);
     const products = queryOf(entry);
     const request = buildSearchRequest(products, requested, requestConfig);
-
-    onResults((results) => ({ ...results, status: SearchStatus.LOADING }));
+    const options = prepareQuery(products, initial);
     if (id !== requestId) {
-      return; // A subscriber cancelled it while notified.
+      return;
     }
-    // Sent first, so that both leave together and the hits never wait for it.
-    requestCounts(products);
     try {
-      const response = await transport(request, { signal: controller.signal });
+      const response = await transport(request, {
+        signal: controller.signal,
+        ...options,
+      });
       if (id !== requestId) {
         return; // A newer request replaced this one.
       }
@@ -158,6 +165,7 @@ export const createSearchRunner = ({
         requested,
         requestConfig,
       );
+      visitors.display();
       onResults(() =>
         withCounts(
           {
@@ -172,7 +180,7 @@ export const createSearchRunner = ({
         ),
       );
     } catch (error) {
-      if (isAbort(error) || id !== requestId) {
+      if (ignoreError(error, id !== requestId)) {
         return; // Cancellation and superseded requests are not search errors.
       }
       failed = entry;
@@ -180,12 +188,11 @@ export const createSearchRunner = ({
     }
   };
 
-  // Counts already asked for the same search and attributes are not asked again.
   const refresh = (): void => {
     if (last?.refinementList !== undefined || last?.range !== undefined) {
       void run(last);
     } else if (last !== undefined) {
-      requestCounts(queryOf(last));
+      prepareQuery(queryOf(last));
     }
   };
 

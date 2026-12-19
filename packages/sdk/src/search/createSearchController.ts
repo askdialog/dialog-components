@@ -63,6 +63,7 @@ export function createSearchController(
     requestConfig: { indexName, language, country, hitsPerPage },
     filterableAttributes: () => snapshot.context.filterableAttributes,
     countsReady: merchant.known,
+    onVisitorChange: () => hitTracking.close("discard"),
     onResults: (next) => {
       const results = next(snapshot.results);
       if (
@@ -89,10 +90,10 @@ export function createSearchController(
     });
   };
 
-  const cancel = (): void => {
+  const cancel = (nextQuery?: string): void => {
     clearTimeout(debounceTimer);
     debounceTimer = undefined;
-    runner.cancel();
+    runner.cancel(nextQuery);
   };
 
   const send = (): void => {
@@ -123,7 +124,7 @@ export function createSearchController(
       }
       if (change === "query") {
         loadConfig();
-        cancel();
+        cancel(readIndexState(searchState, indexName).query);
         debounceTimer = setTimeout(send, debounceMs);
       } else if (change === "other") {
         cancel();
@@ -178,7 +179,6 @@ export function createSearchController(
       void runner.run(failed);
     },
 
-    // Hit tracking does nothing once disposed.
     observeHit: hitTracking.observeHit,
     observeEmptyState: hitTracking.observeEmptyState,
     selectHit: hitTracking.selectHit,

@@ -33,8 +33,7 @@ export interface SearchCatalogueTracking {
   /** Watch the no-results element; it counts only while the result is empty. */
   observeEmptyState(element: Element): void;
   select(result: SearchResult<SearchProductHit>, item: SearchResultItem): void;
-  /** Send the views already qualified and stop watching. */
-  close(): void;
+  close(mode?: "discard"): void;
 }
 
 /** Undefined for a surface that sends no catalogue event, and outside the browser. */
@@ -109,7 +108,10 @@ export function createSearchCatalogueTracking(
         items: [{ item_id: item.product_id, index: item.position }],
       });
     },
-    close() {
+    close(mode) {
+      if (mode === "discard") {
+        queryId = undefined;
+      }
       views?.disconnect();
       views = undefined;
       queryId = undefined;

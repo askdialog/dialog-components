@@ -10,13 +10,13 @@ import { SearchControllerOptions, SearchMode } from "./types";
 /** What the mode decides of the requests the controller sends. */
 export interface SearchModeSetup {
   transport: SearchFunction;
+  initialVisitor?: SearchControllerOptions["initialVisitor"];
   sections: SearchControllerOptions["sections"];
   /** A shorter trimmed query, in code points, sends no request. */
   minQueryLength: number;
   /** Sends the counts of the `facets` option; absent when it is off and in AI mode. */
   facetsTransport?: SearchFacetsFunction;
-  /** Whether the route takes the shopper's sort: the AI route does not. */
-  sortable: boolean;
+  mode: SearchMode;
 }
 
 // The AI route answers one products request, and its engine needs two
@@ -58,6 +58,19 @@ const countsTransport = ({
   return (request, options) => searchLexicalFacets(apiKey, request, options);
 };
 
+const initialSearchVisitor = ({
+  mode,
+  initialVisitor,
+}: SearchControllerOptions) => {
+  if (mode === "ai" || initialVisitor?.query === "") {
+    initialVisitor?.cancel();
+
+    return undefined;
+  }
+
+  return initialVisitor;
+};
+
 export const searchModeSetup = (
   options: SearchControllerOptions,
 ): SearchModeSetup => {
@@ -71,10 +84,11 @@ export const searchModeSetup = (
   const facetsTransport = countsTransport(options);
 
   return {
+    initialVisitor: initialSearchVisitor(options),
     transport: transport ?? modeTransport(mode, apiKey),
     sections: ai ? NO_SECTIONS : sections,
     minQueryLength: ai ? AI_MIN_QUERY_LENGTH : 0,
-    sortable: !ai,
+    mode,
     ...(facetsTransport === undefined ? {} : { facetsTransport }),
   };
 };

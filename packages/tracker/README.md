@@ -62,4 +62,6 @@ See the [tracking overview](https://docs.askdialog.com/tracking/) for integratio
 ## Other exports
 
 - `identifiers()` returns the current `page_view_id` and, after initialization and consent, the available visitor, session and tab IDs.
+- `onVisitorChange(listener)` returns an unsubscribe function. It notifies the listener immediately when consent is withdrawn or the tracker becomes unavailable. It also notifies the listener when a later `identifiers()` read finds a previously observed visitor ID has changed or disappeared. It never reads storage itself. Older page trackers may lack one or both notifications, so always check current identifiers before sending a request.
+- `waitForVisitorId({ timeoutMs, signal? })` waits for initialization and consent. The positive timeout in milliseconds includes the identifier read. It resolves to the Dialog visitor ID or `undefined` on denial, withdrawal, unavailable storage, timeout or cancellation. If an older tracker owns the page, it makes one bounded `identifiers()` call using that tracker’s current consent. A fresh request can try again after consent changes.
 - `@askdialog/tracker/core` provides event, sender and cookie helpers for runtimes without `window` or `document`, such as the Shopify web pixel.

@@ -11,7 +11,13 @@ import {
 } from "../core/eventNames.js";
 import { currentContext, currentPage } from "./page.js";
 import { watchPageViews } from "./pageViews.js";
-import { denyConsent, grantConsent, hold, start } from "./tracker.js";
+import {
+  denyConsent,
+  failStart,
+  grantConsent,
+  hold,
+  start,
+} from "./tracker.js";
 
 export { identifiers, type TrackerIdentifiers } from "./tracker.js";
 
@@ -82,6 +88,7 @@ export const init = (options: InitOptions): void => {
       ? options
       : {};
     if (!isNonEmptyString(apiKey)) {
+      failStart();
       warn("init takes { apiKey }.");
 
       return;
@@ -90,13 +97,15 @@ export const init = (options: InitOptions): void => {
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
     );
-    if (start(url, apiKey) && pageViews !== false) {
-      watchPageViews((properties) =>
-        record("page_view", properties, pageViewSource),
-      );
-    }
+    start(url, apiKey, () => {
+      if (pageViews !== false) {
+        watchPageViews((properties) =>
+          record("page_view", properties, pageViewSource),
+        );
+      }
+    });
   } catch {
-    // Never throws on the host page.
+    failStart();
   }
 };
 

@@ -21,8 +21,8 @@ export interface HitTracking
   open(): void;
   /** Start a new impression context for each new products result. */
   onProducts(products: SearchResult<SearchProductHit>): void;
-  /** Flush qualified impressions; the next result starts a new context. */
-  close(): void;
+  /** Discard pending impressions only when the visitor changes. */
+  close(mode?: "discard"): void;
   /** Stop tracking; `observeHit`, `observeEmptyState` and `selectHit` then do nothing. */
   dispose(): void;
 }

@@ -1,6 +1,10 @@
 /* eslint max-lines: ["error", 340] */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSearchController } from "../search/createSearchController";
+import {
+  type PreparedSearchVisitor,
+  prepareSearchVisitor,
+} from "../search/prepareSearchVisitor";
 import { SearchController, SearchSnapshot } from "../search/types";
 import {
   SearchOptions,
@@ -65,8 +69,11 @@ const settle = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(0);
 };
 
-const create = (): SearchController => {
+const create = (
+  options: { initialVisitor?: PreparedSearchVisitor; debounceMs?: number } = {},
+): SearchController => {
   const controller = createSearchController({
+    ...options,
     transport,
     language: "fr",
     country: "BE",
@@ -154,6 +161,19 @@ describe("search controller", () => {
       query: "shoes",
       page: 1,
     });
+  });
+
+  it("opens immediately on a blank direct link and only debounces the first typed query", async () => {
+    const initialVisitor = prepareSearchVisitor("   ");
+    const controller = create({ initialVisitor, debounceMs: 5 });
+    controller.open();
+    await settle();
+    expect(controller.getSnapshot().results.status).toBe(SearchStatus.SUCCESS);
+
+    transport.mockResolvedValueOnce(answer(result({ query: "shoes" })));
+    setQuery(controller, "shoes");
+    await vi.advanceTimersByTimeAsync(5);
+    expect(controller.getSnapshot().results.products?.query).toBe("shoes");
   });
 
   it("requests the products entry and the sections, and no section on the empty query", async () => {
