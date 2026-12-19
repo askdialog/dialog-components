@@ -56,3 +56,33 @@ it("still sends both requests with only the page identifier without consent", as
   };
   expect(sent).toStrictEqual([headers, headers]);
 });
+
+it.each([null, "forged"])(
+  "keeps both routes anonymous for a context with visitor %s",
+  async (visitorId) => {
+    const options = { requestContext: { visitorId } };
+
+    await searchLexical("key", products, options);
+    await searchLexicalFacets("key", counts, options);
+
+    expect(sent).toHaveLength(2);
+    for (const headers of sent) {
+      expect(headers).not.toHaveProperty("dialog-visitor-id");
+      expect(headers["dialog-session-id"]).toEqual(expect.any(String));
+    }
+  },
+);
+
+it("uses the matching visitor until consent is withdrawn during a read", async () => {
+  const { dialog_visitor_id } = await identifiers();
+  const options = { requestContext: { visitorId: dialog_visitor_id ?? null } };
+
+  await searchLexical("key", products, options);
+  const pending = searchLexicalFacets("key", counts, options);
+  consent(false);
+  await pending;
+
+  expect(sent[0]["dialog-visitor-id"]).toBe(dialog_visitor_id);
+  expect(sent[1]).not.toHaveProperty("dialog-visitor-id");
+  expect(sent[1]).not.toHaveProperty("dialog-session-id");
+});
