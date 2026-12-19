@@ -55,14 +55,11 @@ beforeEach(() => {
     if (fail && route === "products") {
       return Promise.reject(new Error("offline"));
     }
+    const hit = { index, query, hits: [], nbHits: 0, page: 0, queryID: "qid" };
     const result =
       route === "counts"
-        ? { facets: {} }
-        : {
-            results: [
-              { index, query, hits: [], nbHits: 0, page: 0, queryID: "qid" },
-            ],
-          };
+        ? { facets: { color: { red: 2 } } }
+        : { results: [hit] };
 
     return Promise.resolve(Response.json(result));
   });
@@ -77,7 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps products and late counts anonymous after a grant until a new query", async () => {
+it("keeps late counts anonymous until the shopper changes the query and types it again", async () => {
   // The storefront client can be loaded separately from the controller.
   vi.resetModules();
   const { searchLexical } = await import("../services/search");
@@ -100,12 +97,19 @@ it("keeps products and late counts anonymous after a grant until a new query", a
   await settle();
   expect(sent).toEqual([{ route: "products" }, { route: "counts" }]);
 
+  expect(controller.getSnapshot().results.facets).toBeDefined();
+  const counts = Promise.withResolvers<typeof page>();
+  vi.mocked(identifiers).mockReturnValueOnce(counts.promise);
   controller.setSearchState({ [index]: { query: "shoes" } });
+  controller.setSearchState({ [index]: { query } });
   await vi.advanceTimersByTimeAsync(100);
-  expect(sent.slice(2)).toEqual([
-    { route: "counts", id: visitor },
-    { route: "products", id: visitor },
-  ]);
+  expect(sent[2]).toEqual({ route: "products", id: visitor });
+  expect(controller.getSnapshot().results.facets).toBeUndefined();
+
+  const identity = { ...page, dialog_visitor_id: visitor };
+  counts.resolve(identity);
+  await settle();
+  expect(sent[3]).toEqual({ route: "counts", id: visitor });
 });
 
 it.each(["invalid", "unavailable"])(
@@ -163,12 +167,8 @@ it.each([undefined, replacement])(
     setVisitor(visitor);
     controller.search();
     await settle();
-    expect(sent.map(({ id }) => id)).toEqual([
-      visitor,
-      visitor,
-      undefined,
-      undefined,
-    ]);
+    const ids = sent.map(({ id }) => id);
+    expect(ids).toEqual([visitor, visitor, undefined, undefined]);
   },
 );
 

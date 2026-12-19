@@ -17,14 +17,12 @@ interface SearchRunnerOptions extends SearchModeSetup {
   filterableAttributes: () => readonly FilterableAttribute[];
   /** Until attributes are known, only products are sent. */
   countsReady: () => boolean;
-  /** Called with each results change; never after `cancel` for that request. */
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
 const isAbort = (error: unknown): boolean =>
   error instanceof DOMException && error.name === "AbortError";
 
-// The results with these counts in place of the ones they held.
 const withCounts = (
   results: SearchResults,
   counts: SearchFacetCounts | undefined,
@@ -62,7 +60,6 @@ export const createSearchRunner = ({
   stop: () => void;
   /** Send deferred counts or reapply refinements after config loads. */
   refresh: () => void;
-  /** The last request when it failed, else undefined. */
   failed: () => ReadIndexState | undefined;
 } => {
   let abortController: AbortController | undefined;
@@ -98,9 +95,7 @@ export const createSearchRunner = ({
     if (mode === "ai") {
       return {};
     }
-    if (visitor?.query !== products.query) {
-      visitor = createQueryVisitor(products.query);
-    }
+    visitor ??= createQueryVisitor(products.query);
     const requestContext = visitor.context;
     if (countsReady()) {
       facetCounts?.request(products, requestContext);
@@ -109,9 +104,15 @@ export const createSearchRunner = ({
     return { requestContext };
   };
 
+  const forgetQuery = (): void => {
+    facetCounts?.stop();
+    counts = undefined;
+    visitor = undefined;
+  };
+
   const cancel = (nextQuery?: string): void => {
     if (nextQuery !== undefined && nextQuery.trim() !== visitor?.query) {
-      facetCounts?.stop();
+      forgetQuery();
     }
     requestId += 1;
     failed = undefined;
@@ -122,13 +123,11 @@ export const createSearchRunner = ({
 
   const stop = (): void => {
     cancel();
-    facetCounts?.stop();
-    counts = undefined;
-    visitor = undefined;
+    forgetQuery();
   };
 
   const run = async (entry: ReadIndexState): Promise<void> => {
-    cancel();
+    cancel(entry.query);
     const query = entry.query.trim();
     if ([...query].length < minQueryLength) {
       stop();
