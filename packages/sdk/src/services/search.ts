@@ -35,6 +35,7 @@ export const searchLexical = (
 ): Promise<SearchResponse> =>
   postSearchApi<SearchResponse>(apiKey, SEARCH_PATH, request, {
     signal: options?.signal,
+    requestContext: options?.requestContext,
   });
 
 /** Count the products search per value; records no search analytics. The caller controls cancellation through `options.signal`. */
@@ -45,4 +46,5 @@ export const searchLexicalFacets = (
 ): Promise<SearchFacetsResponse> =>
   postSearchApi<SearchFacetsResponse>(apiKey, FACETS_PATH, request, {
     signal: options?.signal,
+    requestContext: options?.requestContext,
   });
