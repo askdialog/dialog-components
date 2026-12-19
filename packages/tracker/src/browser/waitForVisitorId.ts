@@ -21,7 +21,12 @@ export const waitForVisitorId = ({
 
   return new Promise((resolve) => {
     let reading = false;
+    let settled = false;
     const finish = (id?: string): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);
       unsubscribe?.();

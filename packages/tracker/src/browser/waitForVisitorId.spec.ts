@@ -82,7 +82,7 @@ it("expires even if the tracker never starts", async () => {
   expect(await pending).toBeUndefined();
 });
 
-it.each(["withdrawal", "timeout"])(
+it.each(["withdrawal", "timeout", "cancellation"])(
   "discards a pending storage read on %s",
   async (reason) => {
     const identity = await import("./identity.js");
@@ -98,11 +98,14 @@ it.each(["withdrawal", "timeout"])(
     );
     init(config);
     consent(true);
-    const pending = waitForVisitorId(options);
+    const controller = new AbortController();
+    const pending = waitForVisitorId({ ...options, signal: controller.signal });
     await vi.advanceTimersByTimeAsync(0);
     if (reason === "withdrawal") {
       consent(false);
       consent(true);
+    } else if (reason === "cancellation") {
+      controller.abort();
     } else {
       await vi.advanceTimersByTimeAsync(options.timeoutMs);
     }
@@ -111,3 +114,19 @@ it.each(["withdrawal", "timeout"])(
     expect(await waitForVisitorId(options)).toBe("shopper");
   },
 );
+
+it("cancels just one caller before readiness, leaving the other deadline intact", async () => {
+  const { init, consent, waitForVisitorId } = await import("../index.js");
+  const controller = new AbortController();
+  const request = { ...options, signal: controller.signal };
+  const canceled = waitForVisitorId(request);
+  const other = waitForVisitorId(options);
+  controller.abort();
+  expect(await canceled).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(1);
+  init(config);
+  consent(true);
+  expect(await other).toBe("shopper");
+  expect(await waitForVisitorId(request)).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
