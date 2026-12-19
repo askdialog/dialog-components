@@ -1,5 +1,6 @@
 import type { SearchOptions } from "../types/search";
 import { fetchMonolith } from "./monolithFetch";
+import { visitorCheck } from "./queryVisitor";
 import { toSearchError } from "./searchError";
 
 interface PostOptions extends SearchOptions {
@@ -24,9 +25,7 @@ const post = async <TResponse>(
       body: JSON.stringify(body),
       signal,
     },
-    requestContext === undefined
-      ? undefined
-      : (requestContext.visitorId ?? null),
+    requestContext === undefined ? undefined : visitorCheck(requestContext),
   );
   if (!response.ok) {
     throw await toSearchError(response);

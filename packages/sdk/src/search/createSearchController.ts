@@ -89,10 +89,10 @@ export function createSearchController(
     });
   };
 
-  const cancel = (): void => {
+  const cancel = (nextQuery?: string): void => {
     clearTimeout(debounceTimer);
     debounceTimer = undefined;
-    runner.cancel();
+    runner.cancel(nextQuery);
   };
 
   const send = (): void => {
@@ -123,7 +123,7 @@ export function createSearchController(
       }
       if (change === "query") {
         loadConfig();
-        cancel();
+        cancel(readIndexState(searchState, indexName).query);
         debounceTimer = setTimeout(send, debounceMs);
       } else if (change === "other") {
         cancel();

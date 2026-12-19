@@ -2,6 +2,7 @@ import {
   SearchFacetCounts,
   SearchFacetsRequest,
   SearchFacetsResponse,
+  SearchOptions,
 } from "../types/search";
 import { SearchFacetsFunction } from "../types/searchController";
 import { ProductsQuery } from "../utils/searchFilters";
@@ -40,7 +41,10 @@ export const createFacetCounts = ({
   onCounts,
 }: FacetCountsOptions): {
   /** Ask the counts of this search, unless they are held or on their way. */
-  request: (products: ProductsQuery) => void;
+  request: (
+    products: ProductsQuery,
+    requestContext: SearchOptions["requestContext"],
+  ) => void;
   /** Abort the counts on their way and forget the held ones. */
   stop: () => void;
 } => {
@@ -56,11 +60,10 @@ export const createFacetCounts = ({
     abortController = undefined;
   };
 
-  const request = ({
-    query,
-    facetFilters,
-    numericFilters,
-  }: ProductsQuery): void => {
+  const request = (
+    { query, facetFilters, numericFilters }: ProductsQuery,
+    requestContext: SearchOptions["requestContext"],
+  ): void => {
     const body: SearchFacetsRequest = {
       indexName,
       query,
@@ -79,7 +82,7 @@ export const createFacetCounts = ({
     const id = requestId;
     // A transport that throws fails like one that rejects.
     void new Promise<SearchFacetsResponse>((resolve) => {
-      resolve(transport(body, { signal: controller.signal }));
+      resolve(transport(body, { signal: controller.signal, requestContext }));
     }).then(
       (response) => {
         if (id === requestId) {
