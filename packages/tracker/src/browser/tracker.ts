@@ -139,6 +139,15 @@ export type TrackerIdentifiers = {
   page_view_id: string;
 } & Partial<StorefrontVisitor>;
 
+type VisitorListener = (visitor: string | undefined) => void;
+const visitorListeners = new Set<VisitorListener>();
+
+export const subscribeVisitor = (listener: VisitorListener): (() => void) => {
+  visitorListeners.add(listener);
+
+  return () => visitorListeners.delete(listener);
+};
+
 export const identifiers = async (): Promise<TrackerIdentifiers> => {
   const page_view_id = currentPageViewId();
   if (collector === undefined || consent !== "granted") {
@@ -149,6 +158,13 @@ export const identifiers = async (): Promise<TrackerIdentifiers> => {
   const identity = await enqueue(async () =>
     stillGranted() ? readDialogIdentity() : undefined,
   );
+
+  for (const listener of visitorListeners) {
+    if (!stillGranted()) {
+      return { page_view_id };
+    }
+    listener(identity?.dialog_visitor_id);
+  }
 
   return stillGranted() ? { page_view_id, ...identity } : { page_view_id };
 };
