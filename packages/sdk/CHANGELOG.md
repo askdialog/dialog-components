@@ -1,5 +1,20 @@
 # @askdialog/dialog-sdk
 
+## 3.21.0
+
+### Minor Changes
+
+- d905d88: Add `prepareSearchVisitor(query)` and the opt-in `initialVisitor` controller option to share a 32 ms tracker startup window across results and facet counts on direct links.
+- 9c917e0: Allow lexical results and facet counts to share a request context that limits the visitor header to the same consented visitor.
+
+### Patch Changes
+
+- 589d3cc: Expose `onVisitorChange` on the tracker. Lexical search clears previous products, pages and facet counts on withdrawal or an observed visitor change, then resumes the same query anonymously.
+- 3e9d1e6: Keep a lexical search query anonymous across suggestions, filters, retries and pagination if its first request had no consented visitor. A new search can use a newly available visitor ID.
+- Updated dependencies [86c5fe3]
+- Updated dependencies [589d3cc]
+  - @askdialog/tracker@0.5.0
+
 ## 3.20.1
 
 ### Patch Changes

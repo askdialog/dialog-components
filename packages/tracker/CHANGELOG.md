@@ -1,5 +1,12 @@
 # @askdialog/tracker
 
+## 0.5.0
+
+### Minor Changes
+
+- 86c5fe3: Add `waitForVisitorId({ timeoutMs, signal })` for callers that can briefly wait for tracker initialization and consent.
+- 589d3cc: Expose `onVisitorChange` on the tracker. Lexical search clears previous products, pages and facet counts on withdrawal or an observed visitor change, then resumes the same query anonymously.
+
 ## 0.4.0
 
 ### Minor Changes
