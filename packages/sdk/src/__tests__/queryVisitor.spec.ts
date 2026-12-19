@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSearchController } from "../search/createSearchController";
 import { SearchController, SearchControllerOptions } from "../search/types";
 
-vi.mock("@askdialog/tracker", () => ({ identifiers: vi.fn() }));
+vi.mock("@askdialog/tracker", { spy: true });
 
 const visitor = "0192ef0e-5a57-737a-b946-bf82bbcb190e";
 const replacement = "0192ef0e-5a57-737a-b946-bf82bbcb190f";
@@ -168,7 +168,7 @@ it.each([undefined, replacement])(
     controller.search();
     await settle();
     const ids = sent.map(({ id }) => id);
-    expect(ids).toEqual([visitor, visitor, undefined, undefined]);
+    expect(ids).toEqual([visitor, visitor, undefined, undefined, undefined]);
   },
 );
 

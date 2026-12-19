@@ -1,4 +1,4 @@
-import { createQueryVisitor } from "../services/queryVisitor";
+import { createQueryVisitors } from "../services/queryVisitor";
 import { SearchFacetCounts, SearchOptions } from "../types/search";
 import { SearchStatus } from "../types/searchController";
 import {
@@ -7,7 +7,11 @@ import {
   requestedSections,
 } from "../utils/searchRequests";
 import { ProductsQuery, productsQuery } from "../utils/searchFilters";
-import { countedAttributes, createFacetCounts } from "./facetCounts";
+import {
+  countedAttributes,
+  createFacetCounts,
+  withCounts,
+} from "./facetCounts";
 import { SearchModeSetup } from "./searchMode";
 import { ReadIndexState } from "./searchState";
 import { FilterableAttribute, SearchResults } from "./types";
@@ -17,30 +21,12 @@ interface SearchRunnerOptions extends SearchModeSetup {
   filterableAttributes: () => readonly FilterableAttribute[];
   /** Until attributes are known, only products are sent. */
   countsReady: () => boolean;
+  onVisitorChange: () => void;
   onResults: (update: (results: SearchResults) => SearchResults) => void;
 }
 
 const isAbort = (error: unknown): boolean =>
   error instanceof DOMException && error.name === "AbortError";
-
-const withCounts = (
-  results: SearchResults,
-  counts: SearchFacetCounts | undefined,
-): SearchResults => {
-  const next: { -readonly [Key in keyof SearchResults]: SearchResults[Key] } = {
-    ...results,
-  };
-  delete next.facets;
-  delete next.facetsStats;
-  if (counts !== undefined) {
-    next.facets = counts.facets;
-    if (counts.facetsStats !== undefined) {
-      next.facetsStats = counts.facetsStats;
-    }
-  }
-
-  return next;
-};
 
 export const createSearchRunner = ({
   transport,
@@ -52,6 +38,7 @@ export const createSearchRunner = ({
   minQueryLength,
   mode,
   onResults,
+  onVisitorChange,
 }: SearchRunnerOptions): {
   run: (entry: ReadIndexState) => Promise<void>;
   /** Abort the products request; counts on their way go on, unless the next search asks others. */
@@ -67,7 +54,7 @@ export const createSearchRunner = ({
   let failed: ReadIndexState | undefined;
   let last: ReadIndexState | undefined;
   let counts: SearchFacetCounts | undefined;
-  let visitor: ReturnType<typeof createQueryVisitor> | undefined;
+  const visitors = createQueryVisitors((active) => invalidate(active));
   const facetCounts =
     facetsTransport === undefined
       ? undefined
@@ -95,8 +82,7 @@ export const createSearchRunner = ({
     if (mode === "ai") {
       return {};
     }
-    visitor ??= createQueryVisitor(products.query);
-    const requestContext = visitor.context;
+    const requestContext = visitors.prepare(products.query);
     if (countsReady()) {
       facetCounts?.request(products, requestContext);
     }
@@ -104,15 +90,28 @@ export const createSearchRunner = ({
     return { requestContext };
   };
 
-  const forgetQuery = (): void => {
+  const invalidate = (active: boolean): void => {
+    const entry = active ? last : undefined;
+    if (active) {
+      cancel();
+      forgetCounts();
+    }
+    const id = requestId;
+    onVisitorChange();
+    onResults(() => ({ status: SearchStatus.IDLE }));
+    if (entry !== undefined && id === requestId) {
+      void run(entry);
+    }
+  };
+
+  const forgetCounts = (): void => {
     facetCounts?.stop();
     counts = undefined;
-    visitor = undefined;
   };
 
   const cancel = (nextQuery?: string): void => {
-    if (nextQuery !== undefined && nextQuery.trim() !== visitor?.query) {
-      forgetQuery();
+    if (nextQuery !== undefined && visitors.forget(nextQuery)) {
+      forgetCounts();
     }
     requestId += 1;
     failed = undefined;
@@ -123,7 +122,8 @@ export const createSearchRunner = ({
 
   const stop = (): void => {
     cancel();
-    forgetQuery();
+    visitors.stop();
+    forgetCounts();
   };
 
   const run = async (entry: ReadIndexState): Promise<void> => {
@@ -164,6 +164,7 @@ export const createSearchRunner = ({
         requested,
         requestConfig,
       );
+      visitors.display();
       onResults(() =>
         withCounts(
           {

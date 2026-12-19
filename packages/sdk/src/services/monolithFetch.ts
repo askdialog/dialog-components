@@ -38,6 +38,7 @@ export const fetchMonolith = (
       return Promise.reject(signal.reason);
     }
     if (acceptsVisitor?.(headers["dialog-visitor-id"]) === false) {
+      signal?.throwIfAborted();
       delete headers["dialog-visitor-id"];
     }
 
