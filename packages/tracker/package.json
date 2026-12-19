@@ -34,6 +34,7 @@
     "build:bundle:iife": "esbuild src/browser/scriptTag.ts --bundle --platform=browser --target=es2022 --format=iife --minify --outfile=dist/tracker.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test": "vitest run --dir src",
     "test-type": "tsc --noEmit"
   },
   "files": [
@@ -53,7 +54,8 @@
   "devDependencies": {
     "esbuild": "^0.25.12",
     "eslint-import-resolver-typescript": "^4.4.4",
-    "eslint-plugin-import": "^2.32.0"
+    "eslint-plugin-import": "^2.32.0",
+    "vitest": "^4.1.12"
   },
   "publishConfig": {
     "access": "public"

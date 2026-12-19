@@ -62,4 +62,5 @@ See the [tracking overview](https://docs.askdialog.com/tracking/) for integratio
 ## Other exports
 
 - `identifiers()` returns the current `page_view_id` and, after initialization and consent, the available visitor, session and tab IDs.
+- `waitForVisitorId({ timeoutMs, signal? })` waits for initialization and consent. The positive timeout in milliseconds includes the identifier read. It resolves to the Dialog visitor ID or `undefined` on denial, withdrawal, unavailable storage, timeout or cancellation. If an older tracker owns the page, it makes one bounded `identifiers()` call using that tracker’s current consent. A fresh request can try again after consent changes.
 - `@askdialog/tracker/core` provides event, sender and cookie helpers for runtimes without `window` or `document`, such as the Shopify web pixel.
