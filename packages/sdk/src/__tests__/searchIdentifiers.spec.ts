@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { consent, identifiers, init } from "@askdialog/tracker";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { searchAi } from "../services/aiSearch";
+import { loadDialogConfig } from "../services/dialogConfig";
 import { searchLexical, searchLexicalFacets } from "../services/search";
 
 const query = { indexName: "products_fr_be", query: "shirt" };
@@ -102,4 +104,19 @@ it("cancels both pending sends even with a shared context", async () => {
   await expect(facets).rejects.toBe(controller.signal.reason);
   await identifiers();
   expect(sent).toHaveLength(0);
+});
+
+it("limits the visitor restriction to lexical requests", async () => {
+  const { dialog_visitor_id } = await identifiers();
+  const options = { requestContext: { visitorId: null } };
+
+  await searchLexical("key", products, options);
+  await searchAi("key", products, options);
+  await loadDialogConfig("key", "fr");
+
+  expect(sent.map((headers) => headers["dialog-visitor-id"])).toEqual([
+    undefined,
+    dialog_visitor_id,
+    dialog_visitor_id,
+  ]);
 });
