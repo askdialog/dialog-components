@@ -97,11 +97,13 @@ export const init = (options: InitOptions): void => {
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
     );
-    if (start(url, apiKey) && pageViews !== false) {
-      watchPageViews((properties) =>
-        record("page_view", properties, pageViewSource),
-      );
-    }
+    start(url, apiKey, () => {
+      if (pageViews !== false) {
+        watchPageViews((properties) =>
+          record("page_view", properties, pageViewSource),
+        );
+      }
+    });
   } catch {
     failStart();
   }

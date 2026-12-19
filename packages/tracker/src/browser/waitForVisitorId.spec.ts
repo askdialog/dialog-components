@@ -173,3 +173,21 @@ it("rejects a slow legacy read even before the deadline timer can run", async ()
   });
   expect(await waitForVisitorId(options)).toBeUndefined();
 });
+
+it("withholds eligibility when page view setup fails after the collector starts", async () => {
+  vi.stubGlobal("window", {
+    location: new URL("https://store.example/"),
+    get history(): History {
+      throw new Error("blocked history");
+    },
+  });
+  const { init, consent, identifiers, waitForVisitorId } = await import(
+    "../index.js"
+  );
+  consent(true);
+  const pending = waitForVisitorId(options);
+  init({ apiKey: "test" });
+  expect(await pending).toBeUndefined();
+  expect(await waitForVisitorId(options)).toBeUndefined();
+  expect((await identifiers()).dialog_visitor_id).toBe("shopper");
+});
