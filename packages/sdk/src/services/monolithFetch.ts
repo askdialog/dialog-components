@@ -3,6 +3,11 @@ import { config } from "../config";
 
 export type ReadDeadline = number | "expired";
 
+export interface VisitorCheck {
+  acceptsVisitor: (id: string | undefined, expired: boolean) => boolean;
+  deadline?: ReadDeadline;
+}
+
 const readBefore = async (deadline: number) => {
   // Even after a slow config, let local reads finish in this turn.
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,13 +58,7 @@ export const fetchMonolith = (
   apiKey: string,
   path: string,
   init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
-  {
-    acceptsVisitor,
-    deadline,
-  }: {
-    acceptsVisitor?: (id: string | undefined, expired: boolean) => boolean;
-    deadline?: ReadDeadline;
-  } = {},
+  { acceptsVisitor, deadline }: Partial<VisitorCheck> = {},
 ): Promise<Response> => {
   const headers: Record<string, string> = {
     ...init?.headers,

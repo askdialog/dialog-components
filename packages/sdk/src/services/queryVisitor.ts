@@ -1,18 +1,17 @@
 import { onVisitorChange } from "@askdialog/tracker";
 import type { PreparedSearchVisitor } from "../search/prepareSearchVisitor";
 import type { SearchOptions } from "../types/search";
-import type { ReadDeadline } from "./monolithFetch";
+import type { ReadDeadline, VisitorCheck } from "./monolithFetch";
 
 // A controller and a custom transport can load separate copies of the SDK.
 const accepts = Symbol.for("@askdialog/dialog-sdk/search/acceptsVisitor");
 const watch = Symbol.for("@askdialog/dialog-sdk/search/watchVisitor");
 const readDeadline = Symbol.for("@askdialog/dialog-sdk/search/readDeadline");
 type Initial = Awaited<PreparedSearchVisitor["ready"]>;
-type VisitorCheck = (current: string | undefined, expired: boolean) => boolean;
 type RequestContext = NonNullable<SearchOptions["requestContext"]> & {
   readonly [readDeadline]?: ReadDeadline;
   readonly [watch]?: () => void;
-  readonly [accepts]?: VisitorCheck;
+  readonly [accepts]?: VisitorCheck["acceptsVisitor"];
 };
 
 export const visitorCheck = ({
@@ -20,10 +19,7 @@ export const visitorCheck = ({
   [accepts]: check,
   [watch]: start,
   [readDeadline]: deadline,
-}: RequestContext): {
-  acceptsVisitor: VisitorCheck;
-  deadline?: ReadDeadline;
-} => {
+}: RequestContext): VisitorCheck => {
   start?.();
 
   return {
@@ -69,7 +65,7 @@ const createQueryVisitor = (
       unsubscribe ??= onVisitorChange(invalidate);
     }
   };
-  const check: VisitorCheck = (current, expired) => {
+  const check: VisitorCheck["acceptsVisitor"] = (current, expired) => {
     if (id === undefined) {
       // A missed first read can go anonymous in place. Nothing has been sent yet.
       if (
@@ -121,6 +117,15 @@ export const createQueryVisitors = (
   let current: QueryVisitor | undefined;
   let displayed: QueryVisitor | undefined;
 
+  const releaseCurrent = (): void => {
+    pending?.cancel();
+    pending = undefined;
+    if (current !== displayed) {
+      current?.stop();
+    }
+    current = undefined;
+  };
+
   return {
     get ready() {
       return pending?.ready;
@@ -148,21 +153,13 @@ export const createQueryVisitors = (
       if ((current?.query ?? pending?.query) === nextQuery.trim()) {
         return false;
       }
-      pending?.cancel();
-      pending = undefined;
-      if (current !== displayed) {
-        current?.stop();
-      }
-      current = undefined;
+      releaseCurrent();
 
       return true;
     },
     stop() {
-      pending?.cancel();
-      pending = undefined;
-      current?.stop();
+      releaseCurrent();
       displayed?.stop();
-      current = undefined;
       displayed = undefined;
     },
   };
