@@ -1,8 +1,8 @@
+import type { SearchOptions } from "../types/search";
 import { fetchMonolith } from "./monolithFetch";
 import { toSearchError } from "./searchError";
 
-interface PostOptions {
-  signal?: AbortSignal;
+interface PostOptions extends SearchOptions {
   /** Past it, the request is aborted and rejects with a `TimeoutError` `DOMException`. */
   timeoutMs?: number;
 }
@@ -11,16 +11,23 @@ const post = async <TResponse>(
   apiKey: string,
   path: string,
   body: unknown,
-  signal: AbortSignal | undefined,
+  { signal, requestContext }: PostOptions,
 ): Promise<TResponse> => {
-  const response = await fetchMonolith(apiKey, path, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await fetchMonolith(
+    apiKey,
+    path,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal,
     },
-    body: JSON.stringify(body),
-    signal,
-  });
+    requestContext === undefined
+      ? undefined
+      : (requestContext.visitorId ?? null),
+  );
   if (!response.ok) {
     throw await toSearchError(response);
   }
@@ -63,10 +70,13 @@ export const postSearchApi = <TResponse>(
   apiKey: string,
   path: string,
   body: unknown,
-  { signal, timeoutMs }: PostOptions = {},
+  { signal, timeoutMs, requestContext }: PostOptions = {},
 ): Promise<TResponse> => {
   const run = (runSignal: AbortSignal | undefined): Promise<TResponse> =>
-    post<TResponse>(apiKey, path, body, runSignal);
+    post<TResponse>(apiKey, path, body, {
+      signal: runSignal,
+      requestContext,
+    });
 
   return timeoutMs === undefined
     ? run(signal)

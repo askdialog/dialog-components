@@ -44,6 +44,8 @@ export interface SearchRequest {
 }
 
 export interface SearchOptions {
+  /** Lexical results and counts only. A null or mismatched visitor omits the visitor header. */
+  requestContext?: { readonly visitorId: string | null };
   /** Passed to fetch; cancellation rejects with `AbortError`. */
   signal?: AbortSignal;
 }

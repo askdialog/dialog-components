@@ -3,12 +3,17 @@ import { config } from "../config";
 
 const addTrackerHeaders = async (
   headers: Record<string, string>,
+  expectedVisitorId?: string | null,
 ): Promise<void> => {
   try {
     const { page_view_id, dialog_visitor_id, dialog_session_id, window_id } =
       await identifiers();
     headers["dialog-page-view-id"] = page_view_id;
-    if (dialog_visitor_id !== undefined) {
+    if (
+      dialog_visitor_id !== undefined &&
+      (expectedVisitorId === undefined ||
+        dialog_visitor_id === expectedVisitorId)
+    ) {
       headers["dialog-visitor-id"] = dialog_visitor_id;
     }
     if (dialog_session_id !== undefined) {
@@ -26,6 +31,7 @@ export const fetchMonolith = (
   apiKey: string,
   path: string,
   init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
+  expectedVisitorId?: string | null,
 ): Promise<Response> => {
   const headers = { ...init?.headers, "x-dialog-api-key": apiKey };
   const send = (): Promise<Response> =>
@@ -36,7 +42,7 @@ export const fetchMonolith = (
   }
 
   if (signal == null) {
-    return addTrackerHeaders(headers).then(send);
+    return addTrackerHeaders(headers, expectedVisitorId).then(send);
   }
 
   const listener = new AbortController();
@@ -47,7 +53,7 @@ export const fetchMonolith = (
     });
   });
 
-  return Promise.race([addTrackerHeaders(headers), aborted])
+  return Promise.race([addTrackerHeaders(headers, expectedVisitorId), aborted])
     .finally(() => listener.abort())
     .then(send);
 };
