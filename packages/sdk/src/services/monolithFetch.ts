@@ -3,17 +3,12 @@ import { config } from "../config";
 
 const addTrackerHeaders = async (
   headers: Record<string, string>,
-  expectedVisitorId?: string | null,
 ): Promise<void> => {
   try {
     const { page_view_id, dialog_visitor_id, dialog_session_id, window_id } =
       await identifiers();
     headers["dialog-page-view-id"] = page_view_id;
-    if (
-      dialog_visitor_id !== undefined &&
-      (expectedVisitorId === undefined ||
-        dialog_visitor_id === expectedVisitorId)
-    ) {
+    if (dialog_visitor_id !== undefined) {
       headers["dialog-visitor-id"] = dialog_visitor_id;
     }
     if (dialog_session_id !== undefined) {
@@ -31,18 +26,29 @@ export const fetchMonolith = (
   apiKey: string,
   path: string,
   init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
-  expectedVisitorId?: string | null,
+  acceptsVisitor?: (id: string | undefined) => boolean,
 ): Promise<Response> => {
-  const headers = { ...init?.headers, "x-dialog-api-key": apiKey };
-  const send = (): Promise<Response> =>
-    fetch(`${config.monolithApiUrl}${path}`, { ...init, headers });
+  const headers: Record<string, string> = {
+    ...init?.headers,
+    "x-dialog-api-key": apiKey,
+  };
   const signal = init?.signal;
+  const send = (): Promise<Response> => {
+    if (signal?.aborted === true) {
+      return Promise.reject(signal.reason);
+    }
+    if (acceptsVisitor?.(headers["dialog-visitor-id"]) === false) {
+      delete headers["dialog-visitor-id"];
+    }
+
+    return fetch(`${config.monolithApiUrl}${path}`, { ...init, headers });
+  };
   if (typeof window === "undefined" || signal?.aborted === true) {
     return send();
   }
 
   if (signal == null) {
-    return addTrackerHeaders(headers, expectedVisitorId).then(send);
+    return addTrackerHeaders(headers).then(send);
   }
 
   const listener = new AbortController();
@@ -53,7 +59,7 @@ export const fetchMonolith = (
     });
   });
 
-  return Promise.race([addTrackerHeaders(headers, expectedVisitorId), aborted])
+  return Promise.race([addTrackerHeaders(headers), aborted])
     .finally(() => listener.abort())
     .then(send);
 };
