@@ -93,6 +93,7 @@ export {
   DialogEventLinkType,
   DialogEventListType,
   DialogEventStepType,
+  DialogEventSuggestionType,
 } from "./definitions/values";
 export {
   PRODUCT_QUESTION_CLICKED,
