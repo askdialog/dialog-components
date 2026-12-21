@@ -726,7 +726,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 | Components | `COMPONENT_VIEW`¹ | |
 | | `COMPONENT_OPEN` | `link_type`, `link_content` when opened by a Dialog link |
 | Product questions | `PRODUCT_QUESTION_VIEW`¹, `PRODUCT_QUESTION_CLICK` | `product_question_id`, `position`, `question_list_id` |
-| Message | `MESSAGE_SUBMIT` | `message_id`, `input_method`, `attachment_type`, `product_question_id` for a product question |
+| Message | `MESSAGE_SUBMIT` | `message_id`, `input_method`, `attachment_type`, `product_question_id` for a product question, optional pair `suggestion_type` and `suggestion_position` for `suggested_question` |
 | Products | `PRODUCT_LIST_VIEW`¹, `PRODUCT_CLICK`, `PRODUCT_ADD` | `items` (`item_id`, `index`), and for a product from a list `list_type` with `message_id` (recommendation, comparison) or `query_id` (search results), `flow_id` |
 | Flow | `FLOW_START`, `FLOW_COMPLETE` | `flow_id`, `flow_run_id` |
 | | `FLOW_STEP_VIEW`¹, `FLOW_STEP_START`, `FLOW_STEP_SKIP` | `flow_id`, `flow_run_id`, `step_type`, `step_number` |
@@ -736,7 +736,9 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 
 ¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
 
-Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
+For `dialog_message_submit` with `input_method=suggested_question`, send both fields together when the shopper picks a question from a list. Use `suggestion_type=starter` for a merchant-configured starter question or `suggestion_type=ai` for an assistant-generated suggestion. Count `suggestion_position` from 1 in the order shown to the shopper. Omit the question text.
+
+Value lists: `DialogEventFeature`, `DialogEventComponent`, `DialogEventLinkType`, `DialogEventInputMethod`, `DialogEventSuggestionType`, `DialogEventAttachmentType`, `DialogEventListType`, `DialogEventStepType`, `DialogEventHandoffType`, `DialogEventFailReason`. Shared property groups: `FlowProperties`, `FlowStepProperties`, `ProductQuestionProperties`, `ProductListProperties`, `HandoffProperties`.
 
 **Legacy.** `PRODUCT_QUESTION_VIEWED` (`dialog_product_question_viewed`) and `PRODUCT_QUESTION_CLICKED` (`dialog_product_question_clicked`) are deprecated, replaced by `PRODUCT_QUESTION_VIEW` and `PRODUCT_QUESTION_CLICK`: they are still accepted, with any properties. A surface that emits both for the same action sets `catalogue_tracked: true` on the legacy copy. The widget strips the marker before PostHog capture and skips translation of that copy. The catalogue event goes to the collector through the tracker.
 
