@@ -2,6 +2,7 @@ import type {
   DialogEventAttachmentType,
   DialogEventInputMethod,
   DialogEventLocation,
+  DialogEventSuggestionType,
 } from "./values";
 
 /**
@@ -19,6 +20,15 @@ export type MessageSubmitProperties = DialogEventLocation & {
     | {
         input_method: typeof DialogEventInputMethod.ProductQuestion;
         product_question_id: string | null;
+        suggestion_type?: never;
+        suggestion_position?: never;
+      }
+    | {
+        input_method: typeof DialogEventInputMethod.SuggestedQuestion;
+        product_question_id?: never;
+        suggestion_type: DialogEventSuggestionType;
+        /** 1-based position among the questions shown to the shopper. */
+        suggestion_position: number;
       }
     | {
         input_method: Exclude<
@@ -26,5 +36,7 @@ export type MessageSubmitProperties = DialogEventLocation & {
           typeof DialogEventInputMethod.ProductQuestion
         >;
         product_question_id?: never;
+        suggestion_type?: never;
+        suggestion_position?: never;
       }
   );
