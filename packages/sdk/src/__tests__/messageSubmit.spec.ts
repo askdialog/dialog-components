@@ -1,5 +1,6 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
 import {
+  type DialogEventInputMethod,
   DialogEventSuggestionType,
   MESSAGE_SUBMIT,
   type MessageSubmitProperties,
@@ -35,6 +36,11 @@ it("describes a suggested question by origin and display position", () => {
   }
 
   expectTypeOf(question).toExtend<MessageSubmitProperties>();
+  expectTypeOf<
+    Omit<typeof question, "input_method"> & {
+      input_method: Exclude<DialogEventInputMethod, "product_question">;
+    }
+  >().toExtend<MessageSubmitProperties>();
   expectTypeOf<MessageSubmitProperties["suggestion_type"]>().toEqualTypeOf<
     "starter" | "ai" | undefined
   >();
