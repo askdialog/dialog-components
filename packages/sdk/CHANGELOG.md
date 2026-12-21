@@ -1,5 +1,11 @@
 # @askdialog/dialog-sdk
 
+## 3.22.0
+
+### Minor Changes
+
+- f5d3d2b: Add an optional pair of fields to `dialog_message_submit` for suggested questions. `suggestion_type` distinguishes merchant starter questions from AI suggestions, and `suggestion_position` records the one-based display position.
+
 ## 3.21.0
 
 ### Minor Changes
