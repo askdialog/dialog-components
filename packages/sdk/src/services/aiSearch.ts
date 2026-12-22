@@ -1,5 +1,9 @@
-import { AiOverviewRequest, AiOverviewResponse } from "../types/aiSearch";
-import { SearchOptions, SearchRequest, SearchResponse } from "../types/search";
+import {
+  AiOverviewRequest,
+  AiOverviewResponse,
+  AiSearchRequest,
+} from "../types/aiSearch";
+import { SearchOptions, SearchResponse } from "../types/search";
 import { postSearchApi } from "./searchApi";
 
 const AI_SEARCH_PATH = "/public/search/ai";
@@ -26,7 +30,7 @@ const postAi = <TResponse>(
  */
 export const searchAi = (
   apiKey: string,
-  request: SearchRequest,
+  request: AiSearchRequest,
   options?: SearchOptions,
 ): Promise<SearchResponse> =>
   postAi<SearchResponse>(apiKey, AI_SEARCH_PATH, request, options);
