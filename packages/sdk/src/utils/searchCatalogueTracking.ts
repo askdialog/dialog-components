@@ -47,7 +47,7 @@ export function createSearchCatalogueTracking(
   }
   const location = { feature: DialogEventFeature.Search, component };
   let queryId: string | undefined;
-  let identity: { ranking_id?: string; search_turn_id?: string } = {};
+  let identity: { ranking_id?: string; search_id?: string } = {};
   let empty = false;
   // One-based rank of each product seen in the current result.
   const ranks = new Map<string, number>();
@@ -126,7 +126,5 @@ export function createSearchCatalogueTracking(
 // Omit absent fields so legacy catalogue payloads keep their shape.
 const searchIdentity = (result: SearchResult) => ({
   ...(result.ranking_id === undefined ? {} : { ranking_id: result.ranking_id }),
-  ...(result.search_turn_id === undefined
-    ? {}
-    : { search_turn_id: result.search_turn_id }),
+  ...(result.search_id === undefined ? {} : { search_id: result.search_id }),
 });

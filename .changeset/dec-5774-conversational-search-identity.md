@@ -2,4 +2,4 @@
 "@askdialog/dialog-sdk": minor
 ---
 
-Accept optional backend-issued ranking and search turn IDs on search product views, clicks and adds, including empty result views. Expose continuation search_turn_id on the AI search request and ranking_id/search_turn_id on its results alongside queryID. Preserve these IDs in search catalogue views and clicks without changing legacy callbacks.
+Accept optional client-owned search_id and backend-issued ranking_id on search product views, clicks and adds, including empty result views. Forward search_id from the first AI search request unchanged; callers reuse it across pages, filters, sorts and retries and supply a new ID for every explicit request, including repeated text. Expose backend ranking_id and execution queryID plus an optional search_id correlation echo. Preserve these fields in search catalogue views and clicks without generating a search ID or changing lexical search and legacy callbacks.

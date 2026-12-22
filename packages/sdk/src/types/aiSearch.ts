@@ -9,18 +9,22 @@ export interface SearchFilterBlock extends SearchFilters {
 /** The display label of each filtered attribute, keyed by attribute. */
 export type SearchAttributeLabels = Record<string, string>;
 
-/** An AI search; omit the turn ID for every explicit new request, even repeated text. */
+/** An AI search with an optional client-owned logical search ID from its first call. */
 export interface AiSearchRequest extends SearchRequest {
-  /** Backend-issued ID to reuse only for continuation (pages, filters or sorts). */
-  search_turn_id?: string;
+  /**
+   * The caller's SearchTurn.id (bar UUID or opaque chat messageId).
+   * New for each explicit request, even repeated text; reuse for pages,
+   * filters, sorts and retries. The SDK forwards it without generating it.
+   */
+  search_id?: string;
 }
 
 /** What an AI search result adds to a lexical one. */
 export interface AiSearchResultFields {
   /** Shared cached ranking, issued by the backend. */
   ranking_id?: string;
-  /** One explicit shopper request, issued by the backend. */
-  search_turn_id?: string;
+  /** Optional correlation echo of the client-supplied ID; never backend-generated. */
+  search_id?: string;
   /** One block per source; blocks combine with AND. */
   filters?: SearchFilterBlock[];
   /** The label of each attribute in `filters`. */

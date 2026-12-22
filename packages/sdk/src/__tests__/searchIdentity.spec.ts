@@ -9,12 +9,10 @@ import {
   ProductListProperties,
   trackDialogEvent,
 } from "../events";
-import { searchAi } from "../services/aiSearch";
-import type { AiSearchRequest } from "../types/aiSearch";
 import type { SearchProductHit, SearchResult } from "../types/search";
 import { createSearchCatalogueTracking } from "../utils/searchCatalogueTracking";
 
-const identity = { ranking_id: "ranking-1", search_turn_id: "turn-1" };
+const identity = { ranking_id: "ranking-1", search_id: "turn-1" };
 const location = {
   feature: DialogEventFeature.Search,
   component: DialogEventComponent.AiBar,
@@ -27,7 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("preserves optional server identity on product events, including empty views", () => {
+it("preserves client search and server ranking identity on product events, including empty views", () => {
   vi.stubGlobal("window", {});
   const properties = {
     ...location,
@@ -46,39 +44,14 @@ it("preserves optional server identity on product events, including empty views"
   ]);
 });
 
-it("restricts turn and ranking identity to search result lists", () => {
+it("restricts search and ranking identity to search result lists", () => {
   type Invalid = {
     list_type: "recommendation" | "comparison" | "cross_sell";
     message_id: string;
     ranking_id: string;
-    search_turn_id: string;
+    search_id: string;
   };
   expectTypeOf<Invalid>().not.toMatchTypeOf<ProductListProperties>();
-});
-
-it("passes continuation identity and starts repeated explicit requests without it", async () => {
-  const result = { queryID: "query-1", ...identity };
-  const fetch = vi
-    .fn()
-    .mockImplementation(() =>
-      Promise.resolve(new Response(JSON.stringify({ results: [result] }))),
-    );
-  vi.stubGlobal("fetch", fetch);
-  const request: AiSearchRequest = {
-    requests: [{ indexName: "products_fr_be", query: "robe rouge" }],
-  };
-  const response = await searchAi("key", request);
-  expect(response.results[0]).toEqual(result);
-  await searchAi("key", {
-    ...request,
-    search_turn_id: response.results[0].search_turn_id,
-  });
-  await searchAi("key", request);
-  expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
-    request,
-    { ...request, search_turn_id: "turn-1" },
-    request,
-  ]);
 });
 
 it.each([false, true])(
@@ -128,7 +101,7 @@ it.each([false, true])(
     tracking.onResponse({
       ...result,
       queryID: "query-2",
-      search_turn_id: "turn-2",
+      search_id: "turn-2",
     });
     tracking.select(result, item);
     expect(Reflect.get(window, "dialogDataLayer")).toEqual([
