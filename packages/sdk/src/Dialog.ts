@@ -151,6 +151,35 @@ export class Dialog {
     return getDetailedLocaleInfo(this._locale, this._countryCode);
   }
 
+  /**
+   * Change the language after construction, e.g. on a client-side language switch.
+   * Without `countryCode`, the country is resolved from `locale`: the previous one is not kept.
+   */
+  public setLocale(locale: string, countryCode?: string): void {
+    const localeInfo = getDetailedLocaleInfo(locale, countryCode);
+    if (localeInfo === null) {
+      console.error(
+        `Dialog: setLocale expects a BCP-47 locale such as "de" or "de-DE"; ignoring "${locale}".`,
+      );
+
+      return;
+    }
+
+    this._locale = locale;
+    this._countryCode = countryCode;
+    this._eventsHandler.setLocale(locale);
+
+    const mountNode = document.getElementById("dialog-shopify-ai");
+    if (mountNode === null) {
+      console.warn(
+        "Dialog: assistant mount node not found; the new locale only applies to this client's own requests and events.",
+      );
+
+      return;
+    }
+    Dialog._writeLocaleDataset(mountNode, localeInfo);
+  }
+
   private _createOrRetrieveUserId(userId?: string): string {
     if (userId !== undefined) {
       localStorage.setItem(CUSTOMER_ID, userId);
@@ -494,6 +523,17 @@ export class Dialog {
     );
   }
 
+  private static _writeLocaleDataset(
+    mountNode: HTMLElement,
+    localeInfo: DetailedLocaleInfo,
+  ): void {
+    mountNode.dataset.shopIsoCode = localeInfo.languageCode;
+    mountNode.dataset.countryCode = localeInfo.countryCode;
+    mountNode.dataset.language = localeInfo.language;
+    // The Shopify theme extension sets data-locale to the language iso code.
+    mountNode.dataset.locale = localeInfo.languageCode;
+  }
+
   private _loadAssistant(): void {
     const localeInfo = getDetailedLocaleInfo(this._locale, this._countryCode);
 
@@ -505,13 +545,9 @@ export class Dialog {
 
     const div = document.createElement("div");
     div.id = "dialog-shopify-ai";
-    div.dataset.shopIsoCode = localeInfo.languageCode;
     div.dataset.apiKey = this._apiKey;
     div.dataset.userId = this._userId;
-    div.dataset.countryCode = localeInfo.countryCode;
-    div.dataset.language = localeInfo.language;
-    // The Shopify theme extension sets data-locale to the language iso code.
-    div.dataset.locale = localeInfo.languageCode;
+    Dialog._writeLocaleDataset(div, localeInfo);
     if (this._disableAddToCart) {
       // Hide the add-to-cart button in the assistant.
       div.dataset.disableAddToCart = "true";
