@@ -126,7 +126,7 @@ client.setLocale('de', 'DE'); // countryCode is optional
 - The assistant follows, along with the next `getSuggestions()` and `getDialogConfig()` calls and the `locale` of the assistant events. You can call it before the assistant script has loaded.
 - The region is resolved again with the rules of [Instantiate the client](#instantiate-the-client). Without `countryCode`, the previous country is not kept: after `fr` / `FR`, `setLocale('de')` gives `DE`.
 - An invalid locale is ignored with a console error, and the current language stays.
-- Messages already in the conversation are not translated.
+- Messages already in the conversation are not translated, and the assistant may go on in their language until the shopper writes in the new one.
 - The React and Vue components do not re-render on this call. Remount them so that they load their questions and texts in the new language, for instance with the locale as key: `<DialogProductBlock key={locale} client={client} … />` (Vue: `:key="locale"`), changing the key after calling `setLocale`.
 - Search controllers and hooks take their own `language` and `country`: update them separately.
 
