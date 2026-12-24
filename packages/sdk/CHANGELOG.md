@@ -1,5 +1,11 @@
 # @askdialog/dialog-sdk
 
+## 3.23.0
+
+### Minor Changes
+
+- 925c477: Add `client.setLocale(locale, countryCode?)` to change the language after construction, for headless storefronts that switch language without a reload. The assistant, `getSuggestions()`, `getDialogConfig()` and the locale of assistant events follow the new language.
+
 ## 3.22.0
 
 ### Minor Changes
