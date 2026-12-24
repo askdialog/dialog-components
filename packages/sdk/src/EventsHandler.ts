@@ -34,6 +34,10 @@ export class EventsHandler {
     this._userId = userId;
   }
 
+  public setLocale(locale: string): void {
+    this._locale = locale;
+  }
+
   public emitExternalEvent(
     type: DialogEvent["type"],
     payload?: DialogEvent["payload"],
