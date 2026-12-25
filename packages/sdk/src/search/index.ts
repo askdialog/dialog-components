@@ -155,9 +155,9 @@ export {
 } from "../types/searchController";
 export { DialogSearchError } from "../DialogSearchError";
 
-// The AI transports, for a surface calling them outside a controller.
 export { searchAi, searchAiOverview } from "../services/aiSearch";
 export type {
+  AiSearchRequest,
   AiOverviewRequest,
   AiOverviewResponse,
   AiOverviewSuggestion,

@@ -1,3 +1,4 @@
+import type { SearchRequest } from "./search";
 import type { SearchFilters } from "./searchFilters";
 
 /** The filters one source applied: the AI query constructor's, or the shopper's. */
@@ -8,8 +9,22 @@ export interface SearchFilterBlock extends SearchFilters {
 /** The display label of each filtered attribute, keyed by attribute. */
 export type SearchAttributeLabels = Record<string, string>;
 
+/** An AI search with an optional client-owned logical search ID from its first call. */
+export interface AiSearchRequest extends SearchRequest {
+  /**
+   * The caller's SearchTurn.id (bar UUID or opaque chat messageId).
+   * New for each explicit request, even repeated text; reuse for pages,
+   * filters, sorts and retries. The SDK forwards it without generating it.
+   */
+  search_id?: string;
+}
+
 /** What an AI search result adds to a lexical one. */
 export interface AiSearchResultFields {
+  /** Shared cached ranking, issued by the backend. */
+  ranking_id?: string;
+  /** Optional correlation echo of the client-supplied ID; never backend-generated. */
+  search_id?: string;
   /** One block per source; blocks combine with AND. */
   filters?: SearchFilterBlock[];
   /** The label of each attribute in `filters`. */

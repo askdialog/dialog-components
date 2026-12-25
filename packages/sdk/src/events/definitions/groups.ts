@@ -42,7 +42,8 @@ export interface DialogEventItem {
 /**
  * The product's original list, including when the shopper opens its details.
  * Recommendations and comparisons carry `message_id`, search results carry
- * `query_id`, and cross-sell lists carry neither identifier.
+ * `query_id`, optional backend-issued `ranking_id` and client-owned `search_id`.
+ * Cross-sell lists carry none of these identifiers.
  */
 export type ProductListProperties = { flow_id?: string } & (
   | {
@@ -51,16 +52,24 @@ export type ProductListProperties = { flow_id?: string } & (
         | typeof DialogEventListType.Comparison;
       message_id: string;
       query_id?: never;
+      ranking_id?: never;
+      search_id?: never;
     }
   | {
       list_type: typeof DialogEventListType.SearchResults;
       query_id: string;
+      /** Shared cached ranking, issued by the backend. */
+      ranking_id?: string;
+      /** Client-owned logical search ID, reused across pages, filters, sorts and retries. */
+      search_id?: string;
       message_id?: never;
     }
   | {
       list_type: typeof DialogEventListType.CrossSell;
       message_id?: never;
       query_id?: never;
+      ranking_id?: never;
+      search_id?: never;
     }
 );
 
@@ -69,6 +78,8 @@ export interface NoProductListProperties {
   list_type?: never;
   message_id?: never;
   query_id?: never;
+  ranking_id?: never;
+  search_id?: never;
   flow_id?: never;
 }
 

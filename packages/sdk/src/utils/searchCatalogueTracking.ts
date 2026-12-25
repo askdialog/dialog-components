@@ -47,6 +47,7 @@ export function createSearchCatalogueTracking(
   }
   const location = { feature: DialogEventFeature.Search, component };
   let queryId: string | undefined;
+  let identity: { ranking_id?: string; search_id?: string } = {};
   let empty = false;
   // One-based rank of each product seen in the current result.
   const ranks = new Map<string, number>();
@@ -63,6 +64,7 @@ export function createSearchCatalogueTracking(
           ...location,
           list_type: DialogEventListType.SearchResults,
           query_id: queryId,
+          ...identity,
           items: ids.flatMap((id) => {
             const index = ranks.get(id);
 
@@ -84,6 +86,7 @@ export function createSearchCatalogueTracking(
       views?.reset();
       ranks.clear();
       queryId = result.queryID;
+      identity = searchIdentity(result);
       empty = result.nbHits === 0;
     },
     observeResult(element, item) {
@@ -105,6 +108,7 @@ export function createSearchCatalogueTracking(
         ...location,
         list_type: DialogEventListType.SearchResults,
         query_id: result.queryID,
+        ...searchIdentity(result),
         items: [{ item_id: item.product_id, index: item.position }],
       });
     },
@@ -118,3 +122,9 @@ export function createSearchCatalogueTracking(
     },
   };
 }
+
+// Omit absent fields so legacy catalogue payloads keep their shape.
+const searchIdentity = (result: SearchResult) => ({
+  ...(result.ranking_id === undefined ? {} : { ranking_id: result.ranking_id }),
+  ...(result.search_id === undefined ? {} : { search_id: result.search_id }),
+});
