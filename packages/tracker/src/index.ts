@@ -1,15 +1,17 @@
 import { getTrackerInstance } from "./browser/instance.js";
+import { currentPageViewId } from "./browser/page.js";
 
-type BrowserApi = ReturnType<typeof getTrackerInstance>["api"];
+export { init } from "./browser/instance.js";
+
+type BrowserApi = typeof import("./browser/api.js");
 
 export const consent: BrowserApi["consent"] = (...args) =>
-  getTrackerInstance().api.consent(...args);
+  getTrackerInstance().api?.consent?.(...args);
 export const identifiers: BrowserApi["identifiers"] = () =>
-  getTrackerInstance().api.identifiers();
-export const init: BrowserApi["init"] = (...args) =>
-  getTrackerInstance().api.init(...args);
+  getTrackerInstance().api?.identifiers?.() ??
+  Promise.resolve({ page_view_id: currentPageViewId() });
 export const track: BrowserApi["track"] = (...args) =>
-  getTrackerInstance().api.track(...args);
+  getTrackerInstance().api?.track?.(...args);
 
 export type { InitOptions, TrackerIdentifiers } from "./browser/api.js";
 export type { StorefrontSource } from "./core/envelope.js";

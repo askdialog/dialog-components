@@ -1,11 +1,13 @@
 import {
   attributeStorefrontEvent,
+  storefrontEventType,
   type StorefrontSource,
   type StorefrontVisitor,
   type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
+import { pageViewsDisabled } from "./registry.js";
 import { currentPageViewId } from "./page.js";
 
 // Consent may never come: hold a page's worth, not a session's.
@@ -37,6 +39,9 @@ const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
   return result;
 };
 
+const suppressedView = (event: UnattributedStorefrontEvent): boolean =>
+  event.type === storefrontEventType("page_view") && pageViewsDisabled();
+
 const sendInOrder = async (
   { url, apiKey }: Collector,
   events: HeldEvent[],
@@ -45,6 +50,8 @@ const sendInOrder = async (
   const granted = (): boolean =>
     consent === "granted" && denials === denialsAtFlush;
   for (const { event, source } of events) {
+    // A second client can opt out while a default page view waits for consent.
+    if (suppressedView(event)) continue;
     // No stored cookie (refused, or unreadable), no event; the next ones go on.
     const identity = granted()
       ? await readDialogIdentity().catch(() => undefined)
@@ -52,7 +59,7 @@ const sendInOrder = async (
     if (!granted()) {
       return;
     }
-    if (identity !== undefined) {
+    if (identity !== undefined && !suppressedView(event)) {
       void sendStorefrontEvent(
         url,
         attributeStorefrontEvent(event, source, identity),
@@ -173,8 +180,16 @@ export const hold = (
   event: UnattributedStorefrontEvent,
   source: StorefrontSource,
 ): void => {
-  if (consent === "denied" || heldEvents.length >= MAX_HELD_EVENTS) {
+  if (consent === "denied" || suppressedView(event)) {
     return;
+  }
+  if (heldEvents.length >= MAX_HELD_EVENTS) {
+    if (!pageViewsDisabled()) return;
+    const suppressed = heldEvents.findIndex((item) =>
+      suppressedView(item.event),
+    );
+    if (suppressed === -1) return;
+    heldEvents.splice(suppressed, 1);
   }
   heldEvents.push({ event, source });
   flush();

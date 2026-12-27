@@ -10,6 +10,7 @@ import {
   type TrackedEventName,
 } from "../core/eventNames.js";
 import { currentContext, currentPage } from "./page.js";
+import { warn } from "./warn.js";
 import { watchPageViews } from "./pageViews.js";
 import {
   denyConsent,
@@ -31,15 +32,6 @@ export interface InitOptions {
 }
 
 const DEFAULT_SOURCE: StorefrontSource = "sdk";
-
-// Every call runs on the merchant's page: a mistake warns, nothing throws.
-const warn = (message: string): void => {
-  try {
-    console.warn(`[@askdialog/tracker] ${message}`);
-  } catch {
-    // No console.
-  }
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,15 +76,7 @@ const record = (
 
 export const init = (options: InitOptions): void => {
   try {
-    const { apiKey, apiUrl, pageViews, source } = isRecord(options)
-      ? options
-      : {};
-    if (!isNonEmptyString(apiKey)) {
-      failStart();
-      warn("init takes { apiKey }.");
-
-      return;
-    }
+    const { apiKey, apiUrl, pageViews, source } = options;
     const pageViewSource = readPageViewSource(source);
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,

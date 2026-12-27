@@ -41,7 +41,11 @@ const handleCommand = (command: unknown): void => {
 
 const watchDialogDataLayer = (): void => {
   const instance = getTrackerInstance();
-  if (instance.watchingLayer === true) {
+  if (
+    instance.watchingLayer === true ||
+    instance.api === undefined ||
+    !Object.isExtensible(instance)
+  ) {
     return;
   }
   instance.watchingLayer = true;
