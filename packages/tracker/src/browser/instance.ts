@@ -1,4 +1,4 @@
-import { hasPageKey, reservePage } from "../registry.js";
+import { hasPageKey, reservePage } from "./registry.js";
 import {
   consent,
   identifiers,
