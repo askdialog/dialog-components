@@ -10,6 +10,7 @@ import {
   type TrackedEventName,
 } from "../core/eventNames.js";
 import { currentContext, currentPage } from "./page.js";
+import { claimPageViewSource } from "./registry.js";
 import { warn } from "./warn.js";
 import { watchPageViews } from "./pageViews.js";
 import {
@@ -83,8 +84,12 @@ export const init = (options: InitOptions): void => {
     );
     start(url, apiKey, () => {
       if (pageViews !== false) {
+        const producer =
+          pageViewSource === "sdk" || pageViewSource === "gtm"
+            ? claimPageViewSource(pageViewSource)
+            : pageViewSource;
         watchPageViews((properties) =>
-          record("page_view", properties, pageViewSource),
+          record("page_view", properties, producer),
         );
       }
     });

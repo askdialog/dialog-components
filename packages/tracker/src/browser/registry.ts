@@ -9,6 +9,8 @@ export interface PageOptions {
   countryCode?: string;
   currency?: string;
   pageViews?: boolean;
+  pageViewSource?: "sdk" | "gtm";
+  commerceSource?: "sdk" | "gtm" | "shopify-pixel";
 }
 
 type DialogPage = Window & {
@@ -23,6 +25,17 @@ export const pageViewsDisabled = (): boolean => {
   return page[registryKey]?.pageViews === false;
 };
 
+type ViewSource = NonNullable<PageOptions["pageViewSource"]>;
+
+// An implicit SDK view can still belong to GTM until the first send.
+export const claimPageViewSource = (source: ViewSource): ViewSource => {
+  const page: DialogPage = window;
+  const reservation = page[registryKey];
+  if (reservation === undefined) return source;
+
+  return (reservation.pageViewSource ??= source);
+};
+
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
@@ -32,6 +45,22 @@ export const hasPageKey = (options: unknown): options is PageOptions =>
   !Array.isArray(options) &&
   "apiKey" in options &&
   isText(options.apiKey);
+
+const isViewSource = (value: unknown): value is ViewSource =>
+  value === "sdk" || value === "gtm";
+
+const fillTracking = (reservation: PageOptions, options: PageOptions): void => {
+  const { pageViewSource, commerceSource } = options;
+  if (isViewSource(pageViewSource)) {
+    reservation.pageViewSource ??= pageViewSource;
+  }
+  if (commerceSource === "shopify-pixel" || isViewSource(commerceSource)) {
+    reservation.commerceSource ??= commerceSource;
+  }
+  if (typeof options.pageViews === "boolean") {
+    reservation.pageViews ??= options.pageViews;
+  }
+};
 
 // Consumers apply defaults on read. Only explicit shared options belong here.
 const fillOptions = (reservation: PageOptions, options: PageOptions): void => {
@@ -46,9 +75,7 @@ const fillOptions = (reservation: PageOptions, options: PageOptions): void => {
       reservation[field] ??= value;
     }
   }
-  if (typeof options.pageViews === "boolean") {
-    reservation.pageViews ??= options.pageViews;
-  }
+  fillTracking(reservation, options);
 };
 
 const hasOpaqueTracker = (page: DialogPage): boolean =>
