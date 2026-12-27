@@ -5,7 +5,6 @@ import {
   type TrackedEventName,
   track as trackStorefrontEvent,
 } from "@askdialog/tracker";
-import { uuidv7 } from "uuidv7";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
 import {
@@ -19,7 +18,6 @@ import {
   DetailedLocaleInfo,
   getDetailedLocaleInfo,
 } from "./utils/localization";
-import { ANONYMOUS_CUSTOMER_ID, CUSTOMER_ID } from "./constants/user";
 import { Suggestion } from "./types/suggestion";
 import { DialogConfig } from "./types/dialogConfig";
 import {
@@ -41,7 +39,14 @@ import {
   ViewSearchResultsParams,
 } from "./types/searchAnalytics";
 import { EventsHandler } from "./EventsHandler";
+import {
+  applyAssistantProduct,
+  ASSISTANT_ROOT_ID,
+  loadAssistant,
+  writeAssistantLocale,
+} from "./services/assistant";
 import { loadDialogConfig } from "./services/dialogConfig";
+import { resolveUserId } from "./services/resolveUserId";
 import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
@@ -114,7 +119,7 @@ export class Dialog {
       );
     }
     this._theme = { ...defaultTheme, ...theme };
-    this._userId = this._createOrRetrieveUserId(userId);
+    this._userId = resolveUserId(userId);
     this._eventsHandler = new EventsHandler(locale, userId);
     initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
     if (analyticsConsent === "granted") {
@@ -169,7 +174,7 @@ export class Dialog {
     this._countryCode = countryCode;
     this._eventsHandler.setLocale(locale);
 
-    const mountNode = document.getElementById("dialog-shopify-ai");
+    const mountNode = document.getElementById(ASSISTANT_ROOT_ID);
     if (mountNode === null) {
       console.warn(
         "Dialog: assistant mount node not found; the new locale only applies to this client's own requests and events.",
@@ -177,25 +182,7 @@ export class Dialog {
 
       return;
     }
-    Dialog._writeLocaleDataset(mountNode, localeInfo);
-  }
-
-  private _createOrRetrieveUserId(userId?: string): string {
-    if (userId !== undefined) {
-      localStorage.setItem(CUSTOMER_ID, userId);
-
-      return userId;
-    }
-
-    const existingAnonymousUserId = localStorage.getItem(ANONYMOUS_CUSTOMER_ID);
-    if (existingAnonymousUserId !== null) {
-      return existingAnonymousUserId;
-    }
-
-    const newUserId = uuidv7();
-    localStorage.setItem(ANONYMOUS_CUSTOMER_ID, newUserId);
-
-    return newUserId;
+    writeAssistantLocale(mountNode, localeInfo);
   }
 
   /** `limit` (1 to 5) defaults to 2 server-side. */
@@ -266,7 +253,7 @@ export class Dialog {
       return;
     }
     this._currentProduct = { id: productId, variantId };
-    this._applyCurrentProductDataset();
+    applyAssistantProduct(this._currentProduct);
   }
 
   private static _isValidProductId(productId: unknown): productId is string {
@@ -276,35 +263,7 @@ export class Dialog {
   /** Clear the product context on non-product pages. */
   public clearCurrentProduct(): void {
     this._currentProduct = undefined;
-    this._applyCurrentProductDataset();
-  }
-
-  // The runtime reads product context from the mount node dataset.
-  private _applyCurrentProductDataset(): void {
-    // Match the runtime lookup: duplicate IDs must resolve to the same first node.
-    const mountNode = document.getElementById("dialog-shopify-ai");
-    if (mountNode === null) {
-      // Keep the context until a mount node is available.
-      console.warn(
-        "Dialog: assistant mount node not found; the current product declaration has no effect.",
-      );
-
-      return;
-    }
-
-    if (this._currentProduct === undefined) {
-      delete mountNode.dataset.productId;
-      delete mountNode.dataset.variantId;
-
-      return;
-    }
-
-    mountNode.dataset.productId = this._currentProduct.id;
-    if (this._currentProduct.variantId === undefined) {
-      delete mountNode.dataset.variantId;
-    } else {
-      mountNode.dataset.variantId = this._currentProduct.variantId;
-    }
+    applyAssistantProduct(this._currentProduct);
   }
 
   public sendProductMessage(params: ProductQuestionPayload): void {
@@ -523,54 +482,16 @@ export class Dialog {
     );
   }
 
-  private static _writeLocaleDataset(
-    mountNode: HTMLElement,
-    localeInfo: DetailedLocaleInfo,
-  ): void {
-    mountNode.dataset.shopIsoCode = localeInfo.languageCode;
-    mountNode.dataset.countryCode = localeInfo.countryCode;
-    mountNode.dataset.language = localeInfo.language;
-    // The Shopify theme extension sets data-locale to the language iso code.
-    mountNode.dataset.locale = localeInfo.languageCode;
-  }
-
   private _loadAssistant(): void {
-    const localeInfo = getDetailedLocaleInfo(this._locale, this._countryCode);
-
-    if (localeInfo === null) {
-      console.error("Missing locale information");
-
-      return;
-    }
-
-    const div = document.createElement("div");
-    div.id = "dialog-shopify-ai";
-    div.dataset.apiKey = this._apiKey;
-    div.dataset.userId = this._userId;
-    Dialog._writeLocaleDataset(div, localeInfo);
-    if (this._disableAddToCart) {
-      // Hide the add-to-cart button in the assistant.
-      div.dataset.disableAddToCart = "true";
-    }
-    if (this._analyticsConsent === "granted") {
-      div.dataset.analyticsConsent = this._analyticsConsent;
-    }
-    document.body.appendChild(div);
-    if (this._currentProduct !== undefined) {
-      this._applyCurrentProductDataset();
-    }
-
-    setTimeout(() => {
-      const script = document.createElement("script");
-      if (this._ignoreOneTrustAutoBlock) {
-        // Set the bypass attribute before src: OneTrust intercepts the src setter.
-        script.setAttribute("data-ot-ignore", "");
-      }
-      script.defer = true;
-      script.async = true;
-      script.type = "module";
-      script.src = config.assistantUrl;
-      document.head.insertBefore(script, document.head.firstChild);
-    }, 50);
+    loadAssistant({
+      apiKey: this._apiKey,
+      userId: this._userId,
+      locale: this._locale,
+      countryCode: this._countryCode,
+      product: this._currentProduct,
+      disableAddToCart: this._disableAddToCart,
+      analyticsConsent: this._analyticsConsent,
+      ignoreOneTrustAutoBlock: this._ignoreOneTrustAutoBlock,
+    });
   }
 }
