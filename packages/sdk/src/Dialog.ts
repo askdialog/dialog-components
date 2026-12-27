@@ -5,7 +5,6 @@ import {
   type TrackedEventName,
   track as trackStorefrontEvent,
 } from "@askdialog/tracker";
-import { uuidv7 } from "uuidv7";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
 import {
@@ -19,7 +18,6 @@ import {
   DetailedLocaleInfo,
   getDetailedLocaleInfo,
 } from "./utils/localization";
-import { ANONYMOUS_CUSTOMER_ID, CUSTOMER_ID } from "./constants/user";
 import { Suggestion } from "./types/suggestion";
 import { DialogConfig } from "./types/dialogConfig";
 import {
@@ -42,6 +40,7 @@ import {
 } from "./types/searchAnalytics";
 import { EventsHandler } from "./EventsHandler";
 import { loadDialogConfig } from "./services/dialogConfig";
+import { resolveUserId } from "./services/resolveUserId";
 import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
@@ -114,7 +113,7 @@ export class Dialog {
       );
     }
     this._theme = { ...defaultTheme, ...theme };
-    this._userId = this._createOrRetrieveUserId(userId);
+    this._userId = resolveUserId(userId);
     this._eventsHandler = new EventsHandler(locale, userId);
     initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
     if (analyticsConsent === "granted") {
@@ -178,24 +177,6 @@ export class Dialog {
       return;
     }
     Dialog._writeLocaleDataset(mountNode, localeInfo);
-  }
-
-  private _createOrRetrieveUserId(userId?: string): string {
-    if (userId !== undefined) {
-      localStorage.setItem(CUSTOMER_ID, userId);
-
-      return userId;
-    }
-
-    const existingAnonymousUserId = localStorage.getItem(ANONYMOUS_CUSTOMER_ID);
-    if (existingAnonymousUserId !== null) {
-      return existingAnonymousUserId;
-    }
-
-    const newUserId = uuidv7();
-    localStorage.setItem(ANONYMOUS_CUSTOMER_ID, newUserId);
-
-    return newUserId;
   }
 
   /** `limit` (1 to 5) defaults to 2 server-side. */
