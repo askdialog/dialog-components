@@ -159,6 +159,11 @@ async function capture(browser, name, scenario) {
   }
   // Fixed observation window for the tracker's idle batch and delayed module tags.
   await page.waitForTimeout(1500);
+  if (report.beforeDispose) {
+    report.layer = await page.evaluate(
+      () => window.dialogDataLayer?.map((e) => [e.event, e.query_id]) ?? [],
+    );
+  }
   const state = await page.evaluate(() => ({
     version: window.dialog.version,
     globalFont: window.dialog.instance.theme.fontFamily,
