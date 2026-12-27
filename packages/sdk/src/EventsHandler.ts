@@ -29,7 +29,13 @@ export class EventsHandler {
   private _consumerReady = false;
   private _bufferedEvents: BufferedEvent[] = [];
 
-  constructor(locale: string, userId?: string) {
+  // Only the global client receives the widget's readiness signal. Other
+  // clients delegate their outbound queue to it. A refused client has no target.
+  constructor(
+    locale: string,
+    userId?: string,
+    private readonly _target?: Partial<EventsHandler> | null,
+  ) {
     this._locale = locale;
     this._userId = userId;
   }
@@ -42,6 +48,10 @@ export class EventsHandler {
     type: DialogEvent["type"],
     payload?: DialogEvent["payload"],
   ): void {
+    if (this._target === null) return;
+    if (typeof this._target?.emitExternalEvent === "function") {
+      return this._target.emitExternalEvent(type, payload);
+    }
     if (!this._consumerReady && BUFFERED_EVENT_TYPES.has(type)) {
       this._bufferedEvents.push({ type, payload });
 
@@ -54,6 +64,9 @@ export class EventsHandler {
   // Signalled by the host app once its tracking listener is attached. Flushing
   // here (not on emit) guarantees buffered events reach an existing listener.
   public notifyConsumerReady(): void {
+    if (this._target !== undefined) {
+      return this._target?.notifyConsumerReady?.();
+    }
     this._consumerReady = true;
 
     const buffered = this._bufferedEvents;
@@ -64,6 +77,7 @@ export class EventsHandler {
   }
 
   public notifyConsumerGone(): void {
+    if (this._target !== undefined) return this._target?.notifyConsumerGone?.();
     this._consumerReady = false;
   }
 
@@ -82,6 +96,7 @@ export class EventsHandler {
     type: AssistantEvent["type"],
     payload?: GenericAssistantEventPayload,
   ): void {
+    if (this._target === null) return;
     const event = new CustomEvent(DIALOG_ASSISTANT_EVENT, {
       detail: { type, payload },
     });
@@ -94,6 +109,7 @@ export class EventsHandler {
       event: AssistantEvent<CommonPayload & AssistantEventPayload>,
     ) => void,
   ): () => void {
+    if (this._target === null) return () => undefined;
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent<AssistantEvent>;
 

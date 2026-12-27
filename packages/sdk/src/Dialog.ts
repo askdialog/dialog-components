@@ -1,9 +1,7 @@
 /* eslint-disable max-lines */
-import {
-  init as initTracker,
-  consent as setTrackerConsent,
-  type TrackedEventName,
-} from "@askdialog/tracker";
+import type { TrackedEventName } from "@askdialog/tracker";
+import type { DialogClient } from "./createDialog";
+import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
 import {
@@ -40,17 +38,15 @@ import {
 import { EventsHandler } from "./EventsHandler";
 import {
   applyAssistantProduct,
-  ASSISTANT_ROOT_ID,
+  assistantContext,
   loadAssistant,
   writeAssistantLocale,
 } from "./services/assistant";
+import { getAssistantRoot } from "./services/assistantRoot";
 import { loadDialogConfig } from "./services/dialogConfig";
-import { resolveUserId } from "./services/resolveUserId";
 import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
-import { config } from "./config";
-import { trackSdkEvent } from "./events/trackSdkEvent";
 import { AssistantEvent } from "./types/assistantEvent";
 import { exposeSdkOnWindowDialog } from "./windowAudit";
 
@@ -69,9 +65,15 @@ const warnDeprecatedOnce = (name: string, guidance: string): void => {
   console.warn(`Dialog: ${name} is deprecated. ${guidance}`);
 };
 
+const inactiveRequest = (): Promise<never> =>
+  Promise.reject(
+    new Error("Dialog: this client is inactive. Check the API key."),
+  );
+
 export class Dialog {
   public static readonly VERSION = packageJson.version;
 
+  private readonly _client: DialogClient | null;
   private _apiKey: string;
   private _locale: string;
   private _currency: string;
@@ -86,50 +88,41 @@ export class Dialog {
   private _analyticsConsent?: AnalyticsConsent;
   private _currentProduct?: CurrentProduct;
 
-  constructor({
-    apiKey,
-    locale,
-    currency,
-    countryCode,
-    callbacks,
-    theme,
-    userId,
-    ignoreOneTrustAutoBlock,
-    disableAddToCart,
-    analyticsConsent,
-    pageViews,
-    product,
-  }: DialogConstructor) {
-    this._apiKey = apiKey;
-    this._locale = locale;
-    this._currency = currency;
-    this._countryCode = countryCode;
-    this._callbacks = callbacks;
-    this._ignoreOneTrustAutoBlock = ignoreOneTrustAutoBlock ?? false;
-    this._disableAddToCart = disableAddToCart ?? false;
-    this._analyticsConsent = analyticsConsent;
-    this._currentProduct =
-      product !== undefined && Dialog._isValidProductId(product.id)
-        ? product
-        : undefined;
-    if (product !== undefined && this._currentProduct === undefined) {
-      console.error(
-        "Dialog: `product.id` must be a non-empty string; ignoring the constructor option.",
-      );
+  constructor(options: DialogConstructor) {
+    const page = reserveClientPage(options, "constructor");
+    const settings = page ?? options;
+    this._apiKey = options.apiKey;
+    this._locale = settings.locale ?? options.locale;
+    this._currency = settings.currency ?? options.currency;
+    this._countryCode = settings.countryCode;
+    this._theme = { ...defaultTheme, ...options.theme };
+    this._ignoreOneTrustAutoBlock = options.ignoreOneTrustAutoBlock === true;
+    if (page === undefined) {
+      this._client = null;
+      this._disableAddToCart = true;
+      this._userId = "";
+      this._eventsHandler = new EventsHandler(this._locale, undefined, null);
+
+      return;
     }
-    this._theme = { ...defaultTheme, ...theme };
-    this._userId = resolveUserId(userId);
-    this._eventsHandler = new EventsHandler(locale, userId);
-    initTracker({ apiKey, apiUrl: config.monolithApiUrl, pageViews });
-    if (analyticsConsent === "granted") {
+
+    const context = assistantContext(this._locale, options.userId);
+    this._userId = context.userId;
+    this._eventsHandler = context.eventsHandler;
+    this._callbacks = options.callbacks;
+    this._disableAddToCart = options.disableAddToCart === true;
+    this._analyticsConsent = options.analyticsConsent;
+    this._currentProduct = Dialog._validatedProduct(options.product);
+    exposeSdkOnWindowDialog(this, Dialog.VERSION);
+    this._client = startTracking(page);
+    if (this._analyticsConsent === "granted") {
       warnDeprecatedOnce(
         "analyticsConsent",
         "Use consent() for storefront tracking. Keep analyticsConsent: 'granted' if the widget relies on it for consent.",
       );
-      setTrackerConsent(true);
+      this.consent(true);
     }
-    exposeSdkOnWindowDialog(this, Dialog.VERSION);
-    this._loadAssistant();
+    if (context.needsMount) this._loadAssistant();
   }
 
   public get apiKey(): string {
@@ -160,6 +153,7 @@ export class Dialog {
    * Without `countryCode`, the country is resolved from `locale`: the previous one is not kept.
    */
   public setLocale(locale: string, countryCode?: string): void {
+    if (this._client === null) return;
     const localeInfo = getDetailedLocaleInfo(locale, countryCode);
     if (localeInfo === null) {
       console.error(
@@ -173,7 +167,7 @@ export class Dialog {
     this._countryCode = countryCode;
     this._eventsHandler.setLocale(locale);
 
-    const mountNode = document.getElementById(ASSISTANT_ROOT_ID);
+    const mountNode = getAssistantRoot();
     if (mountNode === null) {
       console.warn(
         "Dialog: assistant mount node not found; the new locale only applies to this client's own requests and events.",
@@ -189,6 +183,8 @@ export class Dialog {
     productId: string,
     options?: { limit?: number },
   ): Promise<Suggestion> {
+    if (this._client === null) return inactiveRequest();
+
     return loadSuggestions(
       this._apiKey,
       this._locale,
@@ -199,6 +195,8 @@ export class Dialog {
 
   /** The widget dialog config for this client's locale. */
   public getDialogConfig(): Promise<DialogConfig> {
+    if (this._client === null) return inactiveRequest();
+
     return loadDialogConfig(this._apiKey, this._locale);
   }
 
@@ -211,6 +209,8 @@ export class Dialog {
     request: SearchRequest,
     options?: SearchOptions,
   ): Promise<SearchResponse> {
+    if (this._client === null) return inactiveRequest();
+
     return searchLexical(this._apiKey, request, options);
   }
 
@@ -244,6 +244,7 @@ export class Dialog {
    * Call on each product-page navigation; IDs must match the Dialog product feed.
    */
   public setCurrentProduct(productId: string, variantId?: string): void {
+    if (this._client === null) return;
     if (!Dialog._isValidProductId(productId)) {
       console.error(
         "Dialog: setCurrentProduct expects a non-empty string productId; ignoring the call. Use clearCurrentProduct() to declare a non-product page.",
@@ -255,12 +256,26 @@ export class Dialog {
     applyAssistantProduct(this._currentProduct);
   }
 
+  private static _validatedProduct(
+    product?: CurrentProduct,
+  ): CurrentProduct | undefined {
+    if (product === undefined || Dialog._isValidProductId(product.id)) {
+      return product;
+    }
+    console.error(
+      "Dialog: `product.id` must be a non-empty string; ignoring the constructor option.",
+    );
+
+    return undefined;
+  }
+
   private static _isValidProductId(productId: unknown): productId is string {
     return typeof productId === "string" && productId.trim() !== "";
   }
 
   /** Clear the product context on non-product pages. */
   public clearCurrentProduct(): void {
+    if (this._client === null) return;
     this._currentProduct = undefined;
     applyAssistantProduct(this._currentProduct);
   }
@@ -288,6 +303,8 @@ export class Dialog {
     productId: string,
     variantId?: string,
   ): Promise<SimplifiedProduct> {
+    if (this._client === null) return inactiveRequest();
+
     return this._getCallbacksOrThrow("getProduct").getProduct(
       productId,
       variantId,
@@ -328,12 +345,15 @@ export class Dialog {
   }
 
   public async getCart(): Promise<CartSnapshot | null> {
+    if (this._client === null) return inactiveRequest();
+
     return this._getCallbacksOrThrow("getCart").getCart();
   }
 
   private _isCartWriteDisabled(
     operation: "addToCart" | "changeCartQuantity",
   ): boolean {
+    if (this._client === null) return true;
     if (!this._disableAddToCart) return false;
     console.warn(
       `Dialog: ${operation} is disabled on this instance (disableAddToCart); ignoring the call.`,
@@ -357,15 +377,16 @@ export class Dialog {
   }
 
   public consent(granted: boolean): void {
-    setTrackerConsent(granted);
+    this._client?.consent(granted);
   }
 
   public track(name: TrackedEventName, params?: Record<string, unknown>): void {
-    trackSdkEvent(name, params, "sdk");
+    this._client?.track(name, params);
   }
 
   /** @deprecated Use `track('add_to_cart')` instead. */
   public registerAddToCartEvent(input: AddToCartInput): void {
+    if (this._client === null) return;
     warnDeprecatedOnce(
       "registerAddToCartEvent",
       "Use track('add_to_cart') instead.",
@@ -402,6 +423,7 @@ export class Dialog {
   public registerSubmitCheckoutEvent(
     params: SubmitCheckoutParams | LegacyCheckoutParams,
   ): void {
+    if (this._client === null) return;
     warnDeprecatedOnce(
       "registerSubmitCheckoutEvent",
       "Use track('purchase') instead.",
