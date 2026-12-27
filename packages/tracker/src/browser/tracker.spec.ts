@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://localhost/"}
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { StorefrontEvent } from "../core/envelope.js";
@@ -11,7 +12,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z") });
   const page = Object.assign(new EventTarget(), {
-    location: new URL("http://localhost/search"),
+    location: new URL("https://localhost/search"),
     screen,
     history: {},
   });
@@ -34,12 +35,12 @@ afterEach(() => {
   requests.length = 0;
   statuses.length = 0;
   sessionStorage.clear();
-  document.cookie = "_dialog_visitor_id=; Max-Age=0; Path=/";
-  document.cookie = "_dialog_session_id=; Max-Age=0; Path=/";
+  document.cookie = "_dialog_visitor_id=; Max-Age=0; Path=/; Secure";
+  document.cookie = "_dialog_session_id=; Max-Age=0; Path=/; Secure";
 });
 
 it("discards pending and denied actions while preserving a returning visitor on initial denial", async () => {
-  document.cookie = "_dialog_visitor_id=returning";
+  document.cookie = "_dialog_visitor_id=returning; Secure";
   const { init, track, consent, identifiers } = await import("../index.js");
   init(config);
   track("view_item");
@@ -128,8 +129,8 @@ it.each([49, 50, 51])(
     await vi.runAllTimersAsync();
     expect(requests).toEqual([]);
     expect(document.cookie).toBe("");
-    window.location.href = "http://localhost/cart";
-    document.cookie = "_dialog_visitor_id=accepted";
+    window.location.href = "https://localhost/cart";
+    document.cookie = "_dialog_visitor_id=accepted; Secure";
     consent(true);
     const { dialog_session_id } = await identifiers();
     expect(dialog_session_id).toBeDefined();
