@@ -3,7 +3,6 @@ import {
   init as initTracker,
   consent as setTrackerConsent,
   type TrackedEventName,
-  track as trackStorefrontEvent,
 } from "@askdialog/tracker";
 import packageJson from "../package.json";
 import { defaultTheme } from "./constants/theme";
@@ -51,7 +50,7 @@ import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
 import { config } from "./config";
-import { pushDialogEvent } from "./events/dialogLayer";
+import { trackSdkEvent } from "./events/trackSdkEvent";
 import { AssistantEvent } from "./types/assistantEvent";
 import { exposeSdkOnWindowDialog } from "./windowAudit";
 
@@ -362,13 +361,7 @@ export class Dialog {
   }
 
   public track(name: TrackedEventName, params?: Record<string, unknown>): void {
-    if (typeof name === "string" && name.startsWith("dialog_")) {
-      pushDialogEvent(name, params);
-
-      return;
-    }
-
-    trackStorefrontEvent(name, params, "sdk");
+    trackSdkEvent(name, params, "sdk");
   }
 
   /** @deprecated Use `track('add_to_cart')` instead. */
