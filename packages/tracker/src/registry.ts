@@ -1,3 +1,5 @@
+import { warn } from "./browser/warn.js";
+
 const registryKey = Symbol.for("@askdialog/page/v1");
 
 export interface PageOptions {
@@ -18,9 +20,23 @@ export const reservePage = (
   if (typeof window === "undefined") {
     return undefined;
   }
-  const page: DialogPage = window;
+  const apiKey = options?.apiKey;
+  if (
+    typeof apiKey !== "string" ||
+    apiKey.trim() === "" ||
+    Array.isArray(options)
+  ) {
+    warn("A non-empty API key is required.");
 
-  const reservation = (page[registryKey] ??= { apiKey: options.apiKey });
+    return undefined;
+  }
+  const page: DialogPage = window;
+  const reservation = (page[registryKey] ??= { apiKey });
+  if (reservation.apiKey !== apiKey) {
+    warn("Another API key already owns this page. Ignoring initialization.");
+
+    return undefined;
+  }
 
   // Only explicit shared options belong here. Consumers apply defaults on read.
   for (const field of [

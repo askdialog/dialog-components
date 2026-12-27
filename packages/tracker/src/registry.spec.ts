@@ -55,3 +55,21 @@ it("fills missing shared values without retaining client settings or overriding 
     pageViews: false,
   });
 });
+
+it("refuses an incompatible key before it can fill any gaps", () => {
+  vi.stubGlobal("window", {});
+  const warnings: string[] = [];
+  vi.spyOn(console, "warn").mockImplementation((message) =>
+    warnings.push(message),
+  );
+  expect(reservePage({ apiKey: "  " })).toBeUndefined();
+  const original = reservePage(key);
+  expect(
+    reservePage({ apiKey: "other", locale: "fr-FR", pageViews: false }),
+  ).toBeUndefined();
+  expect(original).toEqual(key);
+  expect(warnings).toEqual([
+    expect.stringContaining("non-empty"),
+    expect.stringContaining("Another API key"),
+  ]);
+});
