@@ -11,7 +11,11 @@ export interface PageOptions {
   pageViews?: boolean;
 }
 
-type DialogPage = Window & { [registryKey]?: PageOptions };
+type DialogPage = Window & {
+  [registryKey]?: PageOptions;
+  __dialogTracker?: { supportsPageRegistry?: boolean };
+  dialog?: { instance?: { apiKey?: string } };
+};
 
 export const pageViewsDisabled = (): boolean => {
   const page: DialogPage = window;
@@ -47,9 +51,17 @@ const fillOptions = (reservation: PageOptions, options: PageOptions): void => {
   }
 };
 
-/** Claim the page before starting a client. No window means no shared state. */
-export const reservePage = (
+const hasOpaqueTracker = (page: DialogPage): boolean =>
+  page[registryKey] === undefined &&
+  page.__dialogTracker !== undefined &&
+  page.__dialogTracker.supportsPageRegistry !== true;
+
+const ownerKey = (page: DialogPage): string | undefined =>
+  page[registryKey]?.apiKey ?? page.dialog?.instance?.apiKey;
+
+export const resolvePageOptions = (
   options: PageOptions,
+  caller: "tracker" | "client",
 ): Readonly<PageOptions> | undefined => {
   if (typeof window === "undefined") {
     return undefined;
@@ -61,14 +73,27 @@ export const reservePage = (
   }
   const { apiKey } = options;
   const page: DialogPage = window;
-  const reservation = (page[registryKey] ??= { apiKey });
-  if (reservation.apiKey !== apiKey) {
+  const activeKey = ownerKey(page);
+  if (isText(activeKey) && activeKey !== apiKey) {
     warn("Another API key already owns this page. Ignoring initialization.");
 
     return undefined;
   }
 
+  // A legacy init may start a pending collector or keep an earlier, hidden key.
+  if (hasOpaqueTracker(page)) {
+    if (caller === "tracker") return options;
+    warn("Cannot verify the active tracker key. Ignoring page reservation.");
+
+    return undefined;
+  }
+  const reservation = (page[registryKey] ??= { apiKey });
   fillOptions(reservation, options);
 
   return reservation;
 };
+
+/** Claim the page before starting a client. No window means no shared state. */
+export const reservePage = (
+  options: PageOptions,
+): Readonly<PageOptions> | undefined => resolvePageOptions(options, "client");

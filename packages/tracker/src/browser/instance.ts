@@ -1,4 +1,4 @@
-import { hasPageKey, reservePage } from "./registry.js";
+import { hasPageKey, resolvePageOptions } from "./registry.js";
 import {
   consent,
   identifiers,
@@ -11,6 +11,7 @@ import { failStart, readiness, subscribeVisitor } from "./tracker.js";
 
 const localInstance = {
   api: { consent, identifiers, init, track },
+  supportsPageRegistry: true,
   failStart,
   readiness,
   subscribeVisitor,
@@ -38,7 +39,7 @@ const reserveTrackerPage = (options: InitOptions) => {
     return undefined;
   }
 
-  return reservePage(options);
+  return resolvePageOptions(options, "tracker");
 };
 
 export const getTrackerInstance = (): TrackerInstance => {

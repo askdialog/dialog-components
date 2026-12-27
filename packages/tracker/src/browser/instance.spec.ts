@@ -57,5 +57,46 @@ it("keeps a legacy tracker with partial capabilities and consumes each command o
   expect(window).toHaveProperty("__dialogTracker", legacy);
   expect(warnings).toEqual([expect.stringContaining("cannot initialize")]);
   const { reservePage } = await import("../registry.js");
-  expect(reservePage({ apiKey: "other" })).toEqual({ apiKey: "other" });
+  expect(reservePage({ apiKey: "other" })).toBeUndefined();
+});
+
+const legacyTracker = (initial?: string) => {
+  let active = initial;
+
+  return {
+    api: {
+      init: ({ apiKey }: { apiKey: string }) => {
+        active ??= apiKey;
+      },
+    },
+    destination: () => active,
+  };
+};
+
+it.each(["first", undefined])(
+  "keeps a legacy tracker with collector %s in control without asserting its key",
+  async (initial) => {
+    const legacy = legacyTracker(initial);
+    vi.stubGlobal("window", { __dialogTracker: legacy });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { init } = await import("../index.js");
+    const { reservePage } = await import("../registry.js");
+    init(key);
+    expect(legacy.destination()).toBe(initial ?? key.apiKey);
+    expect(reservePage(key)).toBeUndefined();
+    expect(window).toHaveProperty("__dialogTracker", legacy);
+  },
+);
+
+it("respects a known older SDK key before handing initialization to its tracker", async () => {
+  const legacy = legacyTracker();
+  vi.stubGlobal("window", {
+    __dialogTracker: legacy,
+    dialog: { instance: key },
+  });
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const { init } = await import("../index.js");
+  init({ apiKey: "wrong" });
+  init(key);
+  expect(legacy.destination()).toBe(key.apiKey);
 });
