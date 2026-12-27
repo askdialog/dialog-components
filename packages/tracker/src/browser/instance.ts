@@ -6,6 +6,7 @@ import {
   init as startTracker,
   track,
 } from "./api.js";
+import { warn } from "./warn.js";
 import { failStart, readiness, subscribeVisitor } from "./tracker.js";
 
 const localInstance = {
@@ -23,9 +24,26 @@ interface TrackerInstance {
   watchingLayer?: true;
 }
 
+type TrackerWindow = Window & { __dialogTracker?: TrackerInstance };
+
+const reserveTrackerPage = (options: InitOptions) => {
+  if (typeof window === "undefined") return undefined;
+  const page: TrackerWindow = window;
+  const existing = page.__dialogTracker;
+  if (existing !== undefined && typeof existing.api?.init !== "function") {
+    warn(
+      "The existing tracker cannot initialize. Keeping its available capabilities.",
+    );
+
+    return undefined;
+  }
+
+  return reservePage(options);
+};
+
 export const getTrackerInstance = (): TrackerInstance => {
   try {
-    const page: Window & { __dialogTracker?: TrackerInstance } = window;
+    const page: TrackerWindow = window;
     page.__dialogTracker ??= localInstance;
 
     return page.__dialogTracker;
@@ -38,7 +56,7 @@ export const getTrackerInstance = (): TrackerInstance => {
 // Older bundles can call window.__dialogTracker.api.init directly. Both paths must reserve first.
 export function init(options: InitOptions): void {
   try {
-    const page = reservePage(options);
+    const page = reserveTrackerPage(options);
     if (page === undefined) {
       if (!hasPageKey(options)) {
         getTrackerInstance().failStart?.();
