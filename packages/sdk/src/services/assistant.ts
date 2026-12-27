@@ -29,7 +29,7 @@ export const assistantContext = (
     userId,
     eventsHandler: new EventsHandler(
       locale,
-      customer === undefined ? undefined : userId,
+      customer === userId ? customer : undefined,
       eventsHandler,
     ),
     needsMount: first === undefined && root === null,

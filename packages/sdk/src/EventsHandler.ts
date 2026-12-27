@@ -110,6 +110,12 @@ export class EventsHandler {
     ) => void,
   ): () => void {
     if (this._target === null) return () => undefined;
+    // The global handler knows whether its user is a customer or anonymous.
+    if (typeof this._target?.onAssistantEvent === "function") {
+      return this._target.onAssistantEvent(({ type, payload }) =>
+        listener({ type, payload: { ...payload, locale: this._locale } }),
+      );
+    }
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent<AssistantEvent>;
 
