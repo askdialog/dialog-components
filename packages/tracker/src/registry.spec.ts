@@ -26,3 +26,32 @@ it("shares one reservation across bundles in the same window only", async () => 
 it("never keeps a server-side reservation", () => {
   expect(reservePage(key)).toBeUndefined();
 });
+
+it("fills missing shared values without retaining client settings or overriding false", () => {
+  vi.stubGlobal("window", {});
+  const first = {
+    ...key,
+    locale: "fr-FR",
+    pageViews: false,
+    callbacks: {},
+    target: "#first",
+  };
+  const page = reservePage(first);
+  expect(page?.currency ?? "USD").toBe("USD");
+  reservePage({
+    ...key,
+    locale: "en-US",
+    countryCode: "FR",
+    currency: "EUR",
+    platform: "custom",
+    pageViews: true,
+  });
+  expect(page).toEqual({
+    ...key,
+    locale: "fr-FR",
+    countryCode: "FR",
+    currency: "EUR",
+    platform: "custom",
+    pageViews: false,
+  });
+});
