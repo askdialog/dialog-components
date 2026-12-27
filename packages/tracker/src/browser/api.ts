@@ -76,15 +76,7 @@ const record = (
 
 export const init = (options: InitOptions): void => {
   try {
-    const { apiKey, apiUrl, pageViews, source } = isRecord(options)
-      ? options
-      : {};
-    if (!isNonEmptyString(apiKey)) {
-      failStart();
-      warn("init takes { apiKey }.");
-
-      return;
-    }
+    const { apiKey, apiUrl, pageViews, source } = options;
     const pageViewSource = readPageViewSource(source);
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,

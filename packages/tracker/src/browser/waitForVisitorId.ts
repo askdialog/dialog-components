@@ -19,6 +19,10 @@ export const waitForVisitorId = ({
   const deadline = performance.now() + timeoutMs;
   const { api, readiness } = getTrackerInstance();
 
+  if (typeof api?.identifiers !== "function") {
+    return Promise.resolve(undefined);
+  }
+
   return new Promise((resolve) => {
     let reading = false;
     let settled = false;
@@ -36,8 +40,7 @@ export const waitForVisitorId = ({
     const read = async (): Promise<void> => {
       reading = true;
       try {
-        const { dialog_visitor_id } = await api.identifiers();
-        finish(dialog_visitor_id);
+        finish((await api.identifiers?.())?.dialog_visitor_id);
       } catch {
         cancel();
       }
