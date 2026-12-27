@@ -54,7 +54,7 @@ The script replays queued commands in order and handles new pushes as they arriv
 
 - `track(name, params)` and the script's `event` command accept names starting with `dialog_` and nine GA4 commerce events (`view_item_list`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`).
 - Page views are automatic at startup and when history navigation changes the URL. A manual `page_view` logs a warning and sends nothing. Set `pageViews: false` in the `init` options if another integration sends page views.
-- npm, the script and the SDK share one tracker and consent state per page. The first valid initialization sets the options. While consent is pending, up to 50 events wait and the tracker writes no identifiers. Denial clears the queue. Withdrawing consent after a grant on the same page also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab ID.
+- npm, the script and the SDK share one tracker and consent state per page. The first valid initialization sets the destination. The first explicit `pageViews` value wins across compatible bundles. If initially omitted, a later `false` suppresses pending and future automatic page views up to the point they enter the sender. Batches and retries already in the sender are unchanged. While consent is pending, up to 50 events wait and the tracker writes no identifiers. Denial clears the queue. Withdrawing consent after a grant on the same page also deletes the `_dialog_visitor_id` and `_dialog_session_id` cookies and the tab ID.
 - Use one producer per event. If GTM already sends a commerce event, use GTM alone for it.
 
 See the [tracking overview](https://docs.askdialog.com/tracking/) for integration guidance.

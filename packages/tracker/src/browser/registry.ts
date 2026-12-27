@@ -13,6 +13,12 @@ export interface PageOptions {
 
 type DialogPage = Window & { [registryKey]?: PageOptions };
 
+export const pageViewsDisabled = (): boolean => {
+  const page: DialogPage = window;
+
+  return page[registryKey]?.pageViews === false;
+};
+
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
