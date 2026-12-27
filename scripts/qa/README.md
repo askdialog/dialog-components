@@ -15,12 +15,20 @@ export NODE_PATH="$scratch/node_modules"
 
 # For a candidate, replace the tag with the commit to compare.
 mkdir "$scratch/source"
-git archive @askdialog/dialog-sdk@3.23.0 | tar -xf - -C "$scratch/source"
+revision=$(git rev-parse '@askdialog/dialog-sdk@3.23.0^{commit}')
+echo "$revision" > "$scratch/commit.txt"
+git archive "$revision" | tar -xf - -C "$scratch/source"
 cd "$scratch/source"
 pnpm install --frozen-lockfile
 NX_DAEMON=false pnpm exec nx run-many --skip-nx-cache --target=build \
   --projects=@askdialog/dialog-sdk,@askdialog/tracker,@askdialog/dialog-react,@askdialog/dialog-vue
 VITE_DIALOG_API_KEY=fixture pnpm --filter '*-example' exec vite build
+node -e '
+  for (const name of ["sdk", "tracker", "react", "vue"]) {
+    const pkg = require("./packages/" + name + "/package.json")
+    console.log(pkg.name, pkg.version)
+  }
+' > "$scratch/versions.txt"
 for n in 1 2 3; do node "$probe" > "$scratch/run-$n.jsonl" || break; done
 ```
 
@@ -28,7 +36,9 @@ Each run prints the Chrome version and nine observations. Check `unexpected` bef
 
 ## What loads
 
-Measured 2026-12-27 on `ba50c954` (SDK 3.23.0, tracker 0.5.0, React adapter 3.9.1, Vue adapter 4.8.1). The staging manifest has a different version. The SDK and examples have identical source at `b6e10c5`. Node 26.0.0, Chrome 159.0.8154.113 headless, fresh contexts, 1366 × 900, fr-FR, Europe/Paris, no throttling, cache disabled by routing.
+The 2026-12-27 run built the archive of [`@askdialog/dialog-sdk@3.23.0`](https://github.com/askdialog/dialog-components/tree/ba50c954a77c7aed78b270285cf68660c89056e9). Only the QA scripts came from this branch. The archive manifests report SDK 3.23.0, tracker 0.5.0, React adapter 3.9.1 and Vue adapter 4.8.1. All 27 observations also reported SDK 3.23.0 through `window.dialog.version`. Save the candidate's commit and versions alongside its runs and compare both version sources.
+
+Node 26.0.0, Chrome 159.0.8154.113 headless, fresh contexts, 1366 × 900, fr-FR, Europe/Paris, no throttling, cache disabled by routing.
 
 | Built example | Initial JS | Vite raw / gzip kB | Observed before granting consent |
 | --- | --- | ---: | --- |
