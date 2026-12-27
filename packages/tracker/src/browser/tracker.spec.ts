@@ -54,13 +54,13 @@ it("discards pending and denied actions while preserving a returning visitor on 
   consent(true);
   track("purchase");
   await vi.runAllTimersAsync();
-  expect(requests.flat()).toHaveLength(1);
-  const [purchase] = requests.flat();
-  expect(purchase.type).toBe("com.dialog.storefront.purchase");
-  expect(purchase.data.context).toMatchObject({
+  const context = {
     dialog_visitor_id: "returning",
     dialog_session_id: expect.any(String),
-  });
+  };
+  expect(requests.flat()).toMatchObject([
+    { type: "com.dialog.storefront.purchase", data: { context } },
+  ]);
 });
 
 it("stops a pending identity read on withdrawal and starts a fresh session on regrant", async () => {
@@ -157,11 +157,13 @@ it("emits one initial page view across two bundles and retries the same event on
   sdk.init({ apiKey: "test" });
   sdk.consent(true);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(requests.flat()).toHaveLength(1);
-  const [view] = requests.flat();
-  expect(view.type).toBe("com.dialog.storefront.page_view");
-  expect(view.source).toBe("gtm");
-  expect(view.id).toEqual(expect.any(String));
+  expect(requests.flat()).toMatchObject([
+    {
+      type: "com.dialog.storefront.page_view",
+      source: "gtm",
+      id: expect.any(String),
+    },
+  ]);
   window.dispatchEvent(new Event("pagehide"));
   expect(requests).toHaveLength(2);
   expect(requests[1]).toEqual(requests[0]);

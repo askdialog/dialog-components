@@ -68,11 +68,12 @@ export async function searchJourney({ direct, grantMs }) {
   });
   if (!direct || grantMs !== null) return { times };
 
-  first.consent(true);
-  controller.selectHit(0, { navigate: false });
-  controller.selectHit(0, { addToCart: true });
   const layer = () =>
     window.dialogDataLayer?.map((e) => [e.event, e.query_id]) ?? [];
+  first.consent(true);
+  controller.selectHit(0, { navigate: false });
+  const firstSelection = layer();
+  controller.selectHit(0, { addToCart: true });
   const selections = layer();
 
   // A merchant reporting a successful cart update supplies both facts explicitly.
@@ -85,6 +86,7 @@ export async function searchJourney({ direct, grantMs }) {
     items: [{ item_id: itemId, index: 1 }],
   });
   first.track("add_to_cart", { items: [{ item_id: itemId, quantity: 1 }] });
+  const beforeDispose = layer();
   box.dispose();
   controller.dispose();
   box.refine("ignored");
@@ -108,8 +110,9 @@ export async function searchJourney({ direct, grantMs }) {
   });
   return {
     times,
+    firstSelection,
     selections,
-    layer: layer(),
+    beforeDispose,
     firstFont: first.theme.fontFamily,
     secondIsGlobal: window.dialog.instance === second,
   };

@@ -67,6 +67,8 @@ Timing columns show independent medians over three runs, in milliseconds from th
 
 The direct pending run grants consent only after the result frame. Aliases refer to equal values within one context. A dash means absent.
 
+Compare the cumulative `dialogDataLayer` snapshots. `firstSelection` follows the regular click, `selections` includes the cart selection, and `beforeDispose` includes the explicit add. Compare `beforeDispose` with `layer` after the 1.5 s wait to spot late events.
+
 | Action | Observed destination | Page | Visitor / session / window | Query |
 | --- | --- | --- | --- | --- |
 | Initial lexical request | Search API | P1 | – / – / – | Response assigns Q1 |
