@@ -8,6 +8,7 @@ import {
 import { sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
 import { pageViewsDisabled } from "./registry.js";
+import { resolveEventSource } from "./pageViews.js";
 import { currentPageViewId } from "./page.js";
 
 // Consent may never come: hold a page's worth, not a session's.
@@ -60,9 +61,10 @@ const sendInOrder = async (
       return;
     }
     if (identity !== undefined && !suppressedView(event)) {
+      const producer = resolveEventSource(event.type, source);
       void sendStorefrontEvent(
         url,
-        attributeStorefrontEvent(event, source, identity),
+        attributeStorefrontEvent(event, producer, identity),
         apiKey,
       );
     }

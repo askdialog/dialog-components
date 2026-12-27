@@ -1,3 +1,4 @@
+export * from "./createDialog";
 export * from "./Dialog";
 export * from "./DialogSearchError";
 export * from "./events";

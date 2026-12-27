@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reservePage } from "@askdialog/tracker/registry";
+import { createDialog } from "../createDialog";
+
+const key = { apiKey: "fixture" };
+const api = { init: vi.fn(), consent: vi.fn(), track: vi.fn() };
+const layer: unknown[] = [];
+
+beforeEach(() => {
+  vi.stubGlobal("window", {
+    dialogDataLayer: layer,
+    __dialogTracker: { supportsPageRegistry: true, api },
+  });
+});
+afterEach(() => {
+  layer.length = 0;
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("keeps a refused key from touching either event route or the active consent", () => {
+  const first = createDialog(key);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const other = createDialog({
+    apiKey: "another",
+    tracking: { commerce: "gtm" },
+  });
+  other.consent(true);
+  other.track("purchase");
+  other.track("dialog_product_add");
+  expect(warn).toHaveBeenCalledOnce();
+  expect(api.init).toHaveBeenCalledOnce();
+  expect(api.consent).not.toHaveBeenCalled();
+  expect(layer).toEqual([]);
+
+  first.track("view_item");
+  expect(api.track).toHaveBeenCalledExactlyOnceWith(
+    "view_item",
+    undefined,
+    "sdk",
+  );
+});
+
+it("uses the first explicit owner across clients without suppressing Dialog interactions", () => {
+  const first = createDialog(key);
+  createDialog({ ...key, tracking: { commerce: "gtm" } });
+  const third = createDialog({ ...key, tracking: { commerce: "sdk" } });
+  first.track("add_to_cart");
+  third.track("purchase");
+  first.track("dialog_product_add", { query_id: "query" });
+  expect(api.track).not.toHaveBeenCalled();
+  expect(layer).toEqual([{ event: "dialog_product_add", query_id: "query" }]);
+});
+
+it("uses the Shopify pixel by default", () => {
+  const client = createDialog({ ...key, platform: "shopify" });
+  client.track("purchase");
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: false }),
+  );
+  expect(api.track).not.toHaveBeenCalled();
+});
+
+it("allows a Shopify storefront without a pixel to delegate only page views to GTM", () => {
+  const client = createDialog({
+    ...key,
+    platform: "shopify",
+    tracking: { pageViews: "gtm", commerce: "sdk" },
+  });
+  client.track("purchase", { value: 10 });
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: true, source: "gtm" }),
+  );
+  expect(api.track).toHaveBeenCalledExactlyOnceWith(
+    "purchase",
+    { value: 10 },
+    "sdk",
+  );
+});
+
+it("keeps an existing loader's page view opt-out", () => {
+  reservePage({ ...key, pageViews: false });
+  createDialog({ ...key, tracking: { pageViews: "sdk" } });
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: false }),
+  );
+});
+
+it("keeps a server-side client inert if a browser becomes available later", () => {
+  const page = window;
+  vi.stubGlobal("window", undefined);
+  const server = createDialog(key);
+  vi.stubGlobal("window", page);
+  createDialog(key);
+  server.consent(true);
+  server.track("purchase");
+  server.track("dialog_product_add");
+  expect(api.init).toHaveBeenCalledOnce();
+  expect(api.consent).not.toHaveBeenCalled();
+  expect(api.track).not.toHaveBeenCalled();
+  expect(layer).toEqual([]);
+});
