@@ -46,11 +46,11 @@ it.each([
     firstBundle.init({ apiKey: "test", pageViews: first, source });
     if (sent === true) firstBundle.consent(true);
     const initial = await firstBundle.identifiers();
-    const { reservePage } = await import("../registry.js");
-    if (second) {
-      reservePage({ apiKey: "test", pageViewSource: "gtm" });
-    }
-    secondBundle.init({ apiKey: "test", pageViews: second });
+    secondBundle.init({
+      apiKey: "test",
+      pageViews: second,
+      source: second ? "gtm" : undefined,
+    });
     secondBundle.consent(true);
     page.location.pathname = "/next";
     page.dispatchEvent(new Event("popstate"));

@@ -82,12 +82,12 @@ export const init = (options: InitOptions): void => {
     const url = collectorUrl(
       isNonEmptyString(apiUrl) ? apiUrl : DEFAULT_API_URL,
     );
+    const producer =
+      pageViewSource === "sdk" || pageViewSource === "gtm"
+        ? claimPageViewSource(pageViewSource)
+        : pageViewSource;
     start(url, apiKey, () => {
       if (pageViews !== false) {
-        const producer =
-          pageViewSource === "sdk" || pageViewSource === "gtm"
-            ? claimPageViewSource(pageViewSource)
-            : pageViewSource;
         watchPageViews((properties) =>
           record("page_view", properties, producer),
         );
