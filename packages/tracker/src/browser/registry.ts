@@ -49,21 +49,35 @@ export const hasPageKey = (options: unknown): options is PageOptions =>
 export const isViewSource = (value: unknown): value is ViewSource =>
   value === "sdk" || value === "gtm";
 
-const fillTracking = (reservation: PageOptions, options: PageOptions): void => {
-  const { pageViewSource, commerceSource } = options;
-  if (isViewSource(pageViewSource)) {
-    reservation.pageViewSource ??= pageViewSource;
+const fillCommerce = (reservation: PageOptions, options: PageOptions): void => {
+  if (reservation.commerceSource !== undefined) return;
+
+  // Older SDKs recorded only the platform when the Shopify pixel owned commerce.
+  const source = options.commerceSource;
+  if (
+    reservation.platform !== "shopify" &&
+    (source === "shopify-pixel" || isViewSource(source))
+  ) {
+    reservation.commerceSource = source;
+  } else if ((reservation.platform ?? options.platform) === "shopify") {
+    reservation.commerceSource = "shopify-pixel";
   }
-  if (commerceSource === "shopify-pixel" || isViewSource(commerceSource)) {
-    reservation.commerceSource ??= commerceSource;
+};
+
+const fillPageViews = (
+  reservation: PageOptions,
+  options: PageOptions,
+): void => {
+  if (isViewSource(options.pageViewSource)) {
+    reservation.pageViewSource ??= options.pageViewSource;
   }
   if (typeof options.pageViews === "boolean") {
     reservation.pageViews ??= options.pageViews;
   }
 };
 
-// Consumers apply defaults on read. Only explicit shared options belong here.
 const fillOptions = (reservation: PageOptions, options: PageOptions): void => {
+  fillCommerce(reservation, options);
   for (const field of [
     "platform",
     "locale",
@@ -75,7 +89,7 @@ const fillOptions = (reservation: PageOptions, options: PageOptions): void => {
       reservation[field] ??= value;
     }
   }
-  fillTracking(reservation, options);
+  fillPageViews(reservation, options);
 };
 
 const hasOpaqueTracker = (page: DialogPage): boolean =>
