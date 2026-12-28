@@ -1,5 +1,8 @@
 import { onConsentChange } from "@askdialog/tracker";
-import { MAX_PENDING_EVENTS } from "@askdialog/tracker/registry";
+import {
+  isTrackingUnavailable,
+  MAX_PENDING_EVENTS,
+} from "@askdialog/tracker/registry";
 import { type DialogEvent, DialogEvents } from "../types/events";
 import type { EventsHandler } from "../EventsHandler";
 
@@ -61,7 +64,7 @@ export class SdkTrackingQueue {
     payload?: DialogEvent["payload"],
   ): void {
     if (this.consent === undefined) this.observeConsent(owner);
-    if (this.consent === false) return;
+    if (this.blocked()) return;
     if (
       this.consent === "pending" &&
       this.buffered.length >= MAX_PENDING_EVENTS
@@ -104,6 +107,13 @@ export class SdkTrackingQueue {
     if (unsubscribe === undefined) this.consent = "legacy";
   }
 
+  private blocked(): boolean {
+    return (
+      this.consent === false ||
+      (this.consent !== "legacy" && isTrackingUnavailable())
+    );
+  }
+
   private canReplay(): boolean {
     return (
       this.attached && (this.consent === true || this.consent === "legacy")
@@ -115,7 +125,7 @@ export class SdkTrackingQueue {
     this.draining = true;
     try {
       // A synchronous listener can purge the remaining queue or append to it.
-      while (this.canReplay()) {
+      while (this.canReplay() && !this.blocked()) {
         const next = this.buffered.shift();
         if (next === undefined) break;
         this.dispatch(next.type, next.payload);

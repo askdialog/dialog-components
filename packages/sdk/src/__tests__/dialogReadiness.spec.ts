@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onVisitorChange } from "@askdialog/tracker";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Dialog } from "../Dialog";
 import { DIALOG_CUSTOM_EVENT, DialogEvents } from "../types/events";
@@ -153,4 +154,16 @@ it("stops a replay on withdrawal and keeps only new actions after a synchronous 
     DialogEvents.TRACK_OPENED_SEARCH,
     DialogEvents.TRACK_SUBMIT_CHECKOUT,
   ]);
+});
+
+it("ignores callbacks emitted synchronously by a visitor listener during withdrawal", () => {
+  vi.stubGlobal("__dialogTracker", undefined);
+  const client = new Dialog(options);
+  const stop = onVisitorChange(() => client.trackOpenedSearch(opened));
+  client.consent(true);
+  ready();
+  client.trackOpenedSearch(opened);
+  client.consent(false);
+  stop();
+  expect(events).toEqual([DialogEvents.TRACK_OPENED_SEARCH]);
 });
