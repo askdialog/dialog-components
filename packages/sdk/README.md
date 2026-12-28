@@ -90,7 +90,7 @@ The getProduct function is used to display product information in the assistant.
 
 `callbacks` is **optional**: a search-only integration can construct the client with just `apiKey` and `locale`. Only `getProduct()`, `addToCart()`, `changeCartQuantity()` and `getCart()` require their callback — they throw an explicit configuration error when it is absent; every other feature works without callbacks.
 
-When the client is instantiated, it will automatically insert into the DOM the Dialog Assistant script, so you can interact with the assistant using `sendProductMessage` or `sendGenericMessage`. This assistant runtime always loads — it owns the shopper identity, consent handling and analytics bridge — while the heavy assistant UI stays lazy-loaded and is not fetched eagerly.
+When the client is instantiated, it will automatically insert into the DOM the Dialog Assistant script, so you can interact with the assistant using `sendProductMessage` or `sendGenericMessage`. The heavy assistant UI loads on demand. Native Dialog event delivery starts in the SDK and can run without the assistant.
 
 ### Declaring the current product page
 
@@ -833,24 +833,21 @@ client.onAssistantEvent((event) => {
 
 ### Dialog event bridge (internal rollout)
 
-The bridge stays off by default. A controlled loader can start it immediately
-after `createDialog(options)` initializes tracking, before any surface emits
-events. No UI is required. Only pass `"native-only"` on pages guaranteed to have
-no PostHog receiver. Otherwise authorized callbacks wait for it without a cap.
+Both `createDialog(options)` and `new Dialog(options)` start native delivery
+after tracker initialization. The first compatible client owns the page.
+Subsequent clients with the same API key reuse the bridge. A different key,
+an unsupported tracker or a widget with a legacy listener keeps its existing
+path. Standalone `tracker.js` still processes tag commands independently.
 
-```ts
-const client = createDialog(options);
-startDialogEventBridge(options.apiKey);
-```
-
-The first activation owns the page. A different key, an unsupported tracker or an
-existing legacy receiver keeps its original path. The widget checks
-`getDialogEventBridge(apiKey)` before installing its layer listener. If absent,
-keep the existing receiver. If present, skip that listener and use the bridge.
+The compatible storefront widget can start first. After tracker initialization,
+before exposing `window.DialogTracking`, it calls the same idempotent entry point.
+Authorized callbacks wait for a PostHog receiver without a cap. Only an internal
+loader guaranteed to have no such receiver may choose `"native-only"` at first
+activation, before creating any SDK clients.
 
 ```ts
 function connectReceiver(apiKey: string) {
-  const bridge = getDialogEventBridge(apiKey);
+  const bridge = startDialogEventBridge(apiKey);
   if (!bridge) return connectLegacyReceiver();
 
   const detachContext = bridge.attachContext(readCurrentMarket);
@@ -871,7 +868,15 @@ original epoch milliseconds (`time`), `url`, `locale`, `country_code` and
 `page_product_id`. Detach before removing the listener, reattach on grant and
 detach both on unmount. Refusal discards pending callbacks.
 
-Roll out the compatible receiver before enabling this in loaders. A late older
-widget still receives legacy inputs and skips native records already handled
-by the bridge. Older SDKs and widgets with independent buffers cannot reconstruct
-a shared order or enforce a combined pending limit across sources.
+**Release order and rollback**
+
+1. Publish the passive SDK and tracker from [#274](https://github.com/askdialog/dialog-components/pull/274) separately.
+   Pin those stable versions and deploy the [compatible widget](https://github.com/askdialog/dialog-ecom/pull/10082)
+   using `getDialogEventBridge(apiKey)` in production first. Calling `startDialogEventBridge` here would already activate delivery.
+2. At activation, switch the widget's storefront lookup to the call above.
+   Verify both load orders and simultaneous starts on staging before releasing
+   the active SDK. A passive widget that mounted first keeps its own queue.
+3. To roll back, restore the passive SDK and the compatible widget with its
+   passive lookup. Verify on fresh pages. Existing tabs retain their owner,
+   pinned SDK installs keep their version and previously sent events remain sent.
+   Leave the compatible receiver available for clients still on the active SDK.

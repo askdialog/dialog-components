@@ -1,6 +1,6 @@
 // Miniature copy of trackDialogEvent from dialog-ecom's @dialog/storefront-events
 // (private package): Dialog's surfaces push their events onto `window.dialogDataLayer`,
-// as onto GA4's `dataLayer`, and the widget sends them on.
+// as onto GA4's `dataLayer`.
 // Not declared on Window: the Dialog tag declares it for its gtag-style commands.
 import { CONSENT_QUEUE_FILL } from "./definitions/consentQueueFill";
 import type {
@@ -47,7 +47,7 @@ export const pushDialogEvent = (
   getDialogDataLayer().push({ ...properties, event });
 };
 
-/** Push one Dialog event onto `window.dialogDataLayer`, for the widget to send. */
+/** Push one Dialog event onto `window.dialogDataLayer`. */
 export const trackDialogEvent = (
   ...[event, properties]: DialogEventArguments
 ): void => pushDialogEvent(event, properties);

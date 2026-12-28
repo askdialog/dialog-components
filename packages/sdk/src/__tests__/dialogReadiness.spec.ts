@@ -2,6 +2,7 @@
 import { onVisitorChange } from "@askdialog/tracker";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Dialog } from "../Dialog";
+import { bridgeKey } from "../events/bridgeState";
 import { DIALOG_CUSTOM_EVENT, DialogEvents } from "../types/events";
 
 const options = { apiKey: "shop", locale: "fr-FR", currency: "EUR" };
@@ -26,6 +27,7 @@ afterEach(() => {
   events.length = 0;
   document.body.replaceChildren();
   delete window.dialog;
+  Reflect.deleteProperty(window, bridgeKey);
   Reflect.deleteProperty(window, Symbol.for("@askdialog/page/v1"));
   localStorage.clear();
   vi.useRealTimers();
@@ -158,7 +160,9 @@ it("stops a replay on withdrawal and keeps only new actions after a synchronous 
 
 it("ignores callbacks emitted synchronously by a visitor listener during withdrawal", () => {
   vi.stubGlobal("__dialogTracker", undefined);
+  vi.stubGlobal("dialogDataLayer", []);
   const client = new Dialog(options);
+  vi.stubGlobal("DialogTracking", {});
   const stop = onVisitorChange(() => client.trackOpenedSearch(opened));
   client.consent(true);
   ready();
