@@ -7,6 +7,9 @@
     "lint": {
       "dependsOn": ["^build"]
     },
+    "test": {
+      "dependsOn": ["^build"]
+    },
     "build": {
       "outputs": ["{projectRoot}/dist"]
     }
