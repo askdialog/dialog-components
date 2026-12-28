@@ -36,6 +36,10 @@ let pending: Pending = { events: [] };
 export const suppressedView = (event: UnattributedStorefrontEvent): boolean =>
   event.type === storefrontEventType("page_view") && pageViewsDisabled();
 
+export const remainingPendingSlots = (): number =>
+  MAX_PENDING_EVENTS -
+  pending.events.filter(({ event }) => !suppressedView(event)).length;
+
 const reserveSlot = (events: HeldEvent[]): boolean => {
   if (events.length < MAX_PENDING_EVENTS) return true;
   if (!pageViewsDisabled()) return false;
