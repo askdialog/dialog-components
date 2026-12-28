@@ -126,3 +126,14 @@ it("purges both streams on denial and preserves authorized actions beyond the pe
   owner.attachPostHog(receive);
   expect(received).toEqual(Array.from({ length: 51 }, (_, i) => String(i)));
 });
+
+it("attributes queued actions to the initial product and live actions to the current product", () => {
+  layer.push(interaction);
+  const client = new Dialog({ ...options, product: { id: "initial" } });
+  client.setCurrentProduct("next");
+  layer.push(interaction);
+  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual([
+    "initial",
+    "next",
+  ]);
+});

@@ -870,7 +870,7 @@ detach both on unmount. Refusal discards pending callbacks.
 
 **Release order and rollback**
 
-1. Publish the passive SDK and tracker from [#274](https://github.com/askdialog/dialog-components/pull/274) separately.
+1. Publish the passive SDK and tracker from [#275](https://github.com/askdialog/dialog-components/pull/275) separately.
    Pin those stable versions and deploy the [compatible widget](https://github.com/askdialog/dialog-ecom/pull/10082)
    using `getDialogEventBridge(apiKey)` in production first. Calling `startDialogEventBridge` here would already activate delivery.
 2. At activation, switch the widget's storefront lookup to the call above.

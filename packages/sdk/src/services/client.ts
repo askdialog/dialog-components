@@ -6,7 +6,6 @@ import {
 } from "@askdialog/tracker/registry";
 import { config } from "../config";
 import type { DialogClient } from "../createDialog";
-import { startDialogEventBridge } from "../events/bridge";
 import { trackSdkEvent } from "../events/trackSdkEvent";
 import { getAssistantRoot } from "./assistantRoot";
 
@@ -69,8 +68,6 @@ export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
       page.pageViews ?? (page.platform === "shopify" ? false : undefined),
     source: page.pageViewSource,
   });
-
-  startDialogEventBridge(page.apiKey);
 
   if (!hasLegacyTracker()) return { consent, track: trackSdkEvent };
 
