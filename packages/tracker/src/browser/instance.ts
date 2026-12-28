@@ -1,3 +1,4 @@
+import { CONSENT_QUEUE_FILL } from "../core/eventNames.js";
 import { allowsEvent, hasPageKey, resolvePageOptions } from "./registry.js";
 import {
   consent,
@@ -91,7 +92,7 @@ export function init(options: InitOptions): void {
 export function track(...args: Parameters<typeof record>): void {
   const [name, params, rawSource] = args;
   const source = eventSource(rawSource);
-  if (!allowsEvent(name, source)) return;
+  if (name === CONSENT_QUEUE_FILL || !allowsEvent(name, source)) return;
   const instance = getTrackerInstance();
   if (instance === localInstance) {
     record(name, params, source);

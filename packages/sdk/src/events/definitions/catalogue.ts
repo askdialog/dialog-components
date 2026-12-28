@@ -55,3 +55,6 @@ export interface DialogEventProperties {
 }
 
 export type DialogEventName = keyof DialogEventProperties;
+
+// Technical diagnostics bypass the merchant-facing trackDialogEvent call.
+export type { TrackerDiagnosticProperties as DialogDiagnosticProperties } from "@askdialog/tracker/core";

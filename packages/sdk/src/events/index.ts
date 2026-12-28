@@ -1,9 +1,16 @@
 // Dialog's own events, exported by the SDK root and by its
 // `@askdialog/dialog-sdk/events` alias, which loads nothing else.
-// `trackDialogEvent` is the one call for every event; each event's name
+// `trackDialogEvent` is the one call for every UI event; each event's name
 // constant and properties type live in their own file under `definitions/`.
 export { type LegacyDialogEventName, trackDialogEvent } from "./dialogLayer";
-export { type DialogEventName } from "./definitions/catalogue";
+export type {
+  DialogDiagnosticProperties,
+  DialogEventName,
+} from "./definitions/catalogue";
+export {
+  CONSENT_QUEUE_FILL,
+  type ConsentQueueFillProperties,
+} from "./definitions/consentQueueFill";
 export {
   COMPONENT_VIEW,
   type ComponentViewProperties,

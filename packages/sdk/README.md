@@ -715,9 +715,9 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogDataLayer`. Nothing is checked in the browser.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every UI event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogDataLayer`. The browser skips the reserved diagnostic name and leaves UI event properties unchanged.
 
-The emitter passes `feature` and `component` on every event, plus the event's own properties. The SDK's `client.track()` also puts `dialog_*` events on this layer. The widget reads these event objects and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
+The emitter passes `feature` and `component` on every UI event, plus the event's own properties. The SDK's `client.track()` also puts `dialog_*` events on this layer. The widget reads these event objects and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
@@ -750,6 +750,9 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 | | `FLOW_STEP_COMPLETE` | same, plus `message_id` when a message answers the step |
 | Handoff | `HANDOFF_VIEW`¹, `HANDOFF_CLICK`, `HANDOFF_COMPLETE` | `handoff_type`, `provider`, `message_id` |
 | | `HANDOFF_FAIL` | same, plus `fail_reason` |
+| Tracker diagnostic | `CONSENT_QUEUE_FILL` | `dropped_count` |
+
+**Disabled by default.** The tracker reserves `dialog_consent_queue_fill` for one native report after grant when the pending queue reached 50 eligible events. Its occurrence time is the time of the 50th event. The count includes only subsequent drops from this queue and can be zero. The report carries the store origin and host without shopper identifiers or content. Refusal discards it. It bypasses `trackDialogEvent`, the UI layer and PostHog, so it cannot measure overflow in separate legacy queues.
 
 ¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
 
