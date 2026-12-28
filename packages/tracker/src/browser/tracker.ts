@@ -1,3 +1,4 @@
+import { recordLayerDecision } from "./dialogLayer.js";
 import {
   attributeStorefrontEvent,
   type StorefrontSource,
@@ -11,6 +12,7 @@ import {
   diagnosticEvent,
   holdPending,
   type Pending,
+  remainingPendingSlots,
   suppressedView,
   takePending,
 } from "./pendingEvents.js";
@@ -135,6 +137,7 @@ export const onDecision = (
   granted: boolean,
   withdrawal?: "local" | "remote",
 ): void => {
+  recordLayerDecision(granted, remainingPendingSlots());
   if (granted) {
     flush();
   } else {

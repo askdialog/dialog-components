@@ -4,6 +4,12 @@
   "sourceRoot": "packages/sdk/src",
   "projectType": "library",
   "targets": {
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
     "build": {
       "outputs": ["{projectRoot}/dist"]
     }

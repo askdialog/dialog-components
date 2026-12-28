@@ -1,3 +1,4 @@
+import type { LayerAllows } from "@askdialog/tracker/registry";
 import { track } from "@askdialog/tracker";
 import * as events from "./index";
 import type { DialogMarket } from "./bridgeState";
@@ -45,25 +46,29 @@ export const deliverNative = (
   name: string,
   properties: Record<string, unknown>,
   market: DialogMarket,
+  allows: LayerAllows,
 ): void => {
   if (isCatalogueEvent(name)) {
     if (name === events.MESSAGE_SUBMIT && !hasMessageId(properties.message_id))
       return;
+    if (!allows("native")) return;
     track(name, { ...properties, ...market }, "sdk");
 
     return;
   }
   if (properties.catalogue_tracked !== true)
-    deliverLegacy(name, properties, market);
+    deliverLegacy(name, properties, market, allows);
 };
 
 const deliverLegacy = (
   name: string,
   properties: Record<string, unknown>,
   market: DialogMarket,
+  allows: LayerAllows,
 ): void => {
   const question = questionName(name);
   if (question !== undefined) {
+    if (!allows("native")) return;
     track(
       question,
       {
@@ -76,7 +81,7 @@ const deliverLegacy = (
       },
       "sdk",
     );
-  } else if (name.startsWith("dialog_")) {
+  } else if (name.startsWith("dialog_") && allows("native")) {
     track(name as `dialog_${string}`, properties, "sdk");
   }
 };
