@@ -837,7 +837,7 @@ no PostHog receiver. Otherwise authorized callbacks wait for it without a cap.
 
 ```ts
 const client = createDialog(options);
-const bridge = startDialogEventBridge(options.apiKey);
+startDialogEventBridge(options.apiKey);
 ```
 
 The first activation owns the page. A different key, an unsupported tracker or an
@@ -846,12 +846,21 @@ existing legacy receiver keeps its original path. The widget checks
 keep the existing receiver. If present, skip that listener and use the bridge.
 
 ```ts
-const detachContext = bridge.attachContext(readCurrentMarket);
-// After the SDK CustomEvent listener and PostHog identity are both ready
-const detachReceiver = bridge.attachPostHog((name, properties, occurrence) => {
-  const { catalogue_tracked, ...payload } = properties;
-  capture(name, payload, occurrence);
-});
+function connectReceiver(apiKey: string) {
+  const bridge = getDialogEventBridge(apiKey);
+  if (!bridge) return connectLegacyReceiver();
+
+  const detachContext = bridge.attachContext(readCurrentMarket);
+  // After the SDK CustomEvent listener and PostHog identity are both ready
+  const detachReceiver = bridge.attachPostHog((name, properties, occurrence) => {
+    const { catalogue_tracked, ...payload } = properties;
+    capture(name, payload, occurrence);
+  });
+  return () => {
+    detachReceiver();
+    detachContext();
+  };
+}
 ```
 
 Use `occurrence` on both the callback and the SDK event's `detail` for the

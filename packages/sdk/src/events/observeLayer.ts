@@ -11,9 +11,9 @@ export const observeLayer = (
   layer: unknown[],
   handle: (name: string, properties: Record<string, unknown>) => void,
 ): void => {
-  const read = (index: number): void => {
-    const entry = layer[index];
+  const read = (index: number) => {
     try {
+      const entry = layer[index];
       if (!hasEvent(entry)) return;
       const { event, ...properties } = entry;
       if (event === "dialog_consent_queue_fill") return;
@@ -27,15 +27,23 @@ export const observeLayer = (
             : { ...entry, [NATIVE_DELIVERED]: event };
         if (!Reflect.set(layer, index, marked)) return;
       }
-      handle(event, properties);
+
+      return { event, properties };
     } catch {
-      // A malformed host entry must not interrupt subsequent pushes.
+      return undefined;
     }
   };
   let cursor = 0;
   const drain = (): void => {
     while (cursor < layer.length) {
-      read(cursor++);
+      const entry = read(cursor++);
+      if (entry === undefined) continue;
+      try {
+        handle(entry.event, entry.properties);
+      } catch {
+        // A retry could duplicate a native send that preceded a callback failure.
+        console.warn("Dialog: could not process a layer interaction.");
+      }
     }
   };
   const push = layer.push.bind(layer);

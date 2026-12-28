@@ -48,6 +48,10 @@ const createBridge = (layer: unknown[], nativeOnly: boolean): PageBridge => {
     try {
       return resolver();
     } catch {
+      console.warn(
+        "Dialog: market adapter failed, using the SDK page context.",
+      );
+
       return pageMarket();
     }
   };
@@ -112,7 +116,9 @@ const createBridge = (layer: unknown[], nativeOnly: boolean): PageBridge => {
         try {
           listener?.(name, snapshot, at);
         } catch {
-          // A failed legacy receiver must not strand the other pending actions.
+          console.warn(
+            "Dialog: PostHog receiver failed to process an interaction.",
+          );
         }
       };
     });
@@ -146,7 +152,9 @@ export const startDialogEventBridge = (
   destination: "native-only" | "with-posthog" = "with-posthog",
 ): DialogEventBridge | undefined => {
   const page = currentPageOptions();
-  if (page?.apiKey !== apiKey || !supportsDialogBridge()) return undefined;
+  if (page?.apiKey !== apiKey) return undefined;
+  const supported: boolean = supportsDialogBridge();
+  if (!supported) return undefined;
   const active = pageBridge();
   if (active !== undefined) return active;
   const layer = availableLayer();
