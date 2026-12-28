@@ -112,7 +112,7 @@ it("drops an action without a stored visitor and resumes when cookies work", asy
   ]);
 });
 
-it.each([49, 50, 51])(
+it.each([0, 49, 50, 51, 100])(
   "retains up to the first 50 of %i actions with their original context",
   async (count) => {
     const { init, track, consent, identifiers } = await import("../index.js");

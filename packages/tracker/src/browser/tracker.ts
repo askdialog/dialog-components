@@ -8,12 +8,9 @@ import {
 import { cancelDeliveries, sendStorefrontEvent } from "../core/sender.js";
 import { connectConsent, hasConsent } from "./consent.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
-import { pageViewsDisabled } from "./registry.js";
+import { MAX_PENDING_EVENTS, pageViewsDisabled } from "./registry.js";
 import { resolveEventSource } from "./pageViews.js";
 import { currentPageViewId } from "./page.js";
-
-// Consent may never come: hold a page's worth, not a session's.
-const MAX_HELD_EVENTS = 50;
 
 interface HeldEvent {
   event: UnattributedStorefrontEvent;
@@ -185,7 +182,7 @@ export const hold = (
   if (hasConsent() === false || suppressedView(event)) {
     return;
   }
-  if (heldEvents.length >= MAX_HELD_EVENTS) {
+  if (heldEvents.length >= MAX_PENDING_EVENTS) {
     if (!pageViewsDisabled()) return;
     const suppressed = heldEvents.findIndex((item) =>
       suppressedView(item.event),

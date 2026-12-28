@@ -6,6 +6,8 @@ import {
 } from "../core/eventNames.js";
 import { warn } from "./warn.js";
 
+export const MAX_PENDING_EVENTS = 50;
+
 const registryKey = Symbol.for("@askdialog/page/v1");
 
 type CommerceOwner = "sdk" | "gtm" | "shopify-pixel";

@@ -1,4 +1,8 @@
-import { canBufferTracking } from "./services/sdkEvents";
+import {
+  BUFFERED_EVENT_TYPES,
+  canBufferTracking,
+  SdkTrackingQueue,
+} from "./services/sdkEvents";
 import {
   AssistantEvent,
   AssistantEventPayload,
@@ -6,45 +10,14 @@ import {
   DIALOG_ASSISTANT_EVENT,
   GenericAssistantEventPayload,
 } from "./types/assistantEvent";
-import { DIALOG_CUSTOM_EVENT, DialogEvent, DialogEvents } from "./types/events";
-
-interface BufferedEvent {
-  type: DialogEvent["type"];
-  payload?: DialogEvent["payload"];
-}
-
-// Merchants can reuse a results or checkout array before consent arrives.
-const snapshot = (
-  payload?: DialogEvent["payload"],
-): BufferedEvent["payload"] => {
-  if (payload === undefined) return undefined;
-  const copy = { ...payload };
-  if ("items" in copy && Array.isArray(copy.items)) {
-    return Object.assign(copy, {
-      items: copy.items.map((item) => ({ ...item })),
-    });
-  }
-
-  return copy;
-};
-
-// Tracking events can fire (e.g. add-to-cart on page load) before the host app
-// has mounted its listener. We buffer those until a consumer signals readiness,
-// then flush, so none are dispatched into the void.
-const BUFFERED_EVENT_TYPES: ReadonlySet<DialogEvent["type"]> = new Set([
-  DialogEvents.TRACK_ADD_TO_CART,
-  DialogEvents.TRACK_SUBMIT_CHECKOUT,
-  DialogEvents.TRACK_OPENED_SEARCH,
-  DialogEvents.TRACK_VIEW_SEARCH_RESULTS,
-  DialogEvents.TRACK_SELECT_SEARCH_RESULT,
-]);
+import { DIALOG_CUSTOM_EVENT, DialogEvent } from "./types/events";
 
 export class EventsHandler {
   private _locale: string;
   private _userId?: string;
-  private _consumerReady = false;
-  private _draining = false;
-  private _bufferedEvents: BufferedEvent[] = [];
+  private readonly _tracking = new SdkTrackingQueue((type, payload) =>
+    this._dispatchExternalEvent(type, payload),
+  );
 
   // Only the global client receives the widget's readiness signal. Other
   // clients delegate their outbound queue to it. A refused client has no target.
@@ -70,12 +43,9 @@ export class EventsHandler {
     if (typeof this._target?.emitExternalEvent === "function") {
       return this._target.emitExternalEvent(type, payload);
     }
-    if (tracking && (!this._consumerReady || this._draining)) {
-      this._bufferedEvents.push({ type, payload: snapshot(payload) });
-
-      return;
+    if (tracking) {
+      return this._tracking.emit(this, type, payload);
     }
-
     this._dispatchExternalEvent(type, payload);
   }
 
@@ -87,8 +57,6 @@ export class EventsHandler {
     );
   }
 
-  // Signalled by the host app once its tracking listener is attached. Flushing
-  // here (not on emit) guarantees buffered events reach an existing listener.
   public notifyConsumerReady(): void {
     if (this._target !== undefined) {
       if (typeof this._target?.notifyConsumerReady === "function")
@@ -96,26 +64,7 @@ export class EventsHandler {
 
       return;
     }
-    this._consumerReady = true;
-    this._drain();
-  }
-
-  private _drain(): void {
-    if (this._draining || this._bufferedEvents.length === 0) return;
-
-    // Dispatch is synchronous. A listener can append events or detach mid-flush.
-    this._draining = true;
-    let sent = 0;
-    try {
-      for (const { type, payload } of this._bufferedEvents) {
-        if (!this._consumerReady) break;
-        sent++;
-        this._dispatchExternalEvent(type, payload);
-      }
-    } finally {
-      this._bufferedEvents.splice(0, sent);
-      this._draining = false;
-    }
+    this._tracking.ready();
   }
 
   public notifyConsumerGone(): void {
@@ -125,7 +74,7 @@ export class EventsHandler {
 
       return;
     }
-    this._consumerReady = false;
+    this._tracking.detach();
   }
 
   private _dispatchExternalEvent(
