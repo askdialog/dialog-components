@@ -1,4 +1,5 @@
 import { NATIVE_DELIVERED } from "@askdialog/tracker/registry";
+import { CONSENT_QUEUE_FILL } from "./definitions/consentQueueFill";
 import { questionName } from "./nativeDialogEvent";
 
 const hasEvent = (entry: unknown): entry is { event: string } =>
@@ -16,7 +17,7 @@ export const observeLayer = (
       const entry = layer[index];
       if (!hasEvent(entry)) return;
       const { event, ...properties } = entry;
-      if (event === "dialog_consent_queue_fill") return;
+      if (event === CONSENT_QUEUE_FILL) return;
       Reflect.deleteProperty(properties, NATIVE_DELIVERED);
       if (event.startsWith("dialog_")) {
         // Old receivers spread the symbol into track(), except for translated
