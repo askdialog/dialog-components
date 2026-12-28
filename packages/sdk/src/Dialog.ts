@@ -36,6 +36,7 @@ import {
   ViewSearchResultsParams,
 } from "./types/searchAnalytics";
 import { EventsHandler } from "./EventsHandler";
+import { announceSdkEvents } from "./services/sdkEvents";
 import {
   applyAssistantProduct,
   assistantContext,
@@ -123,6 +124,8 @@ export class Dialog {
       this.consent(true);
     }
     if (context.needsMount) this._loadAssistant();
+
+    announceSdkEvents();
   }
 
   public get apiKey(): string {

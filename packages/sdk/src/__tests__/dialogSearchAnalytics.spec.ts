@@ -93,6 +93,7 @@ describe("EventsHandler search event buffering", () => {
       ...envelope,
       items: [item],
     });
+    item.position = 99;
     expect(dispatchEvent).not.toHaveBeenCalled();
 
     eventsHandler.notifyConsumerReady();
@@ -113,9 +114,41 @@ describe("EventsHandler search event buffering", () => {
         name: DIALOG_CUSTOM_EVENT,
         detail: {
           type: DialogEvents.TRACK_SELECT_SEARCH_RESULT,
-          payload: { ...envelope, items: [item] },
+          payload: {
+            ...envelope,
+            items: [{ product_id: "product-1", position: 22 }],
+          },
         },
       },
     ]);
   });
+});
+
+it("pauses a synchronous flush on withdrawal and keeps new calls behind pending ones", () => {
+  const handler = new EventsHandler("fr");
+  const order: string[] = [];
+  const send = (productId: string) =>
+    handler.emitExternalEvent(DialogEvents.TRACK_ADD_TO_CART, {
+      userId: "user-1",
+      productId,
+      quantity: 1,
+    });
+  vi.stubGlobal("window", {
+    dispatchEvent: (event: CustomEvent) => {
+      const product = event.detail.payload.productId;
+      order.push(product);
+      if (product === "first") {
+        handler.notifyConsumerReady();
+        send("third");
+        handler.notifyConsumerGone();
+      }
+    },
+  });
+  send("first");
+  send("second");
+  handler.notifyConsumerReady();
+  expect(order).toEqual(["first"]);
+  handler.notifyConsumerReady();
+  handler.notifyConsumerReady();
+  expect(order).toEqual(["first", "second", "third"]);
 });

@@ -16,21 +16,45 @@ interface AssistantContext {
   needsMount: boolean;
 }
 
+const resolveEventsHandler = (
+  locale: string,
+  customer?: string,
+): EventsHandler => {
+  const owner = window.dialog?.instance;
+  const existing = owner?.eventsHandler;
+  if (existing !== undefined)
+    return new EventsHandler(locale, customer, existing);
+
+  const handler = new EventsHandler(locale, customer);
+  if (owner === undefined) return handler;
+
+  // The widget only notifies the global client. Never queue into an
+  // unreachable handler when the old instance is read-only.
+  if (
+    Object.isExtensible(owner) &&
+    Reflect.set(owner, "eventsHandler", handler) &&
+    owner.eventsHandler === handler
+  ) {
+    return handler;
+  }
+
+  return new EventsHandler(locale, customer, {});
+};
+
 export const assistantContext = (
   locale: string,
   customer?: string,
 ): AssistantContext => {
   const first = window.dialog?.instance;
   const root = getAssistantRoot();
-  const { userId: currentUser, eventsHandler } = first ?? {};
+  const currentUser = first?.userId;
   const userId = currentUser ?? root?.dataset.userId ?? resolveUserId(customer);
 
   return {
     userId,
-    eventsHandler: new EventsHandler(
+    eventsHandler: resolveEventsHandler(
       locale,
       customer === userId ? customer : undefined,
-      eventsHandler,
     ),
     needsMount: first === undefined && root === null,
   };
