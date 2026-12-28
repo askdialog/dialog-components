@@ -74,7 +74,8 @@ export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
   return {
     consent,
     track(name, params) {
-      if (allowsEvent(name, "sdk", page)) trackSdkEvent(name, params);
+      const allowed: boolean = allowsEvent(name, "sdk", page);
+      if (allowed) trackSdkEvent(name, params);
     },
   };
 };
