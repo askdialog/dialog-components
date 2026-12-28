@@ -1,3 +1,4 @@
+import { currentLayer, isConsentCommand } from "./layerEntries.js";
 import { MAX_PENDING_EVENTS } from "./registry.js";
 
 export type LayerAllows = (destination: "native" | "posthog") => boolean;
@@ -9,7 +10,7 @@ interface Reader {
 
 interface LayerState {
   commands?: Reader;
-  actions?: Reader;
+  actions?: Reader & { waitingForScript: (index: number) => boolean };
   commandPosition?: number;
   firstAllowed: number;
   grantedAt?: number;
@@ -40,17 +41,6 @@ const stateFor = (owner: Layers, layer: unknown[]): LayerState => {
   owner.states.set(layer, state);
 
   return state;
-};
-
-const currentLayer = (): unknown[] | undefined => {
-  try {
-    const page: Window & { dialogDataLayer?: unknown[] } = window;
-
-    return page.dialogDataLayer;
-  } catch {
-    // An inaccessible merchant property must not interrupt a withdrawal.
-    return undefined;
-  }
 };
 
 export const recordLayerDecision = (
@@ -93,6 +83,13 @@ const watch = (layer: unknown[], state: LayerState): void => {
     try {
       let index = nextIndex(state);
       while (index < layer.length) {
+        // An SDK-only page can read immediately. A queued consent command
+        // belongs to the incoming tracker script, which must resolve it first.
+        if (
+          state.commands === undefined &&
+          state.actions?.waitingForScript(index) === true
+        )
+          break;
         readAt(state.commands, index);
         readAt(state.actions, index);
         index = nextIndex(state);
@@ -139,7 +136,10 @@ export const watchCommands = (
   watch(layer, state);
 };
 
-export const layerReader = (getOwner: () => Layers) => {
+export const layerReader = (
+  getOwner: () => Layers,
+  hasCommandReader: () => boolean,
+) => {
   let current: unknown[] | undefined;
   let cursor = 0;
   let native = 0;
@@ -159,6 +159,8 @@ export const layerReader = (getOwner: () => Layers) => {
     const state = stateFor(getOwner(), layer);
     const actions = {
       cursor,
+      waitingForScript: (index: number) =>
+        isConsentCommand(layer[index]) && !hasCommandReader(),
       read(index: number) {
         cursor = index + 1;
         handle(index, (destination) => {
