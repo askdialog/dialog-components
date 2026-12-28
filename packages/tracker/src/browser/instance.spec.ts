@@ -100,3 +100,27 @@ it("respects a known older SDK key before handing initialization to its tracker"
   init(key);
   expect(legacy.destination()).toBe(key.apiKey);
 });
+
+it("filters both queued and live script commands before handing them to the shared tracker", async () => {
+  const events: string[] = [];
+  const api = {
+    init: () => undefined,
+    track: (name: string) => events.push(name),
+  };
+  const layer: unknown[] = [
+    [
+      "init",
+      { ...key, commerceSource: "gtm", commerceOverrides: { purchase: "sdk" } },
+    ],
+    ["event", "purchase", {}, "gtm"],
+    ["event", "add_to_cart", {}, "gtm"],
+  ];
+  vi.stubGlobal("window", {
+    __dialogTracker: { supportsPageRegistry: true, api },
+    dialogDataLayer: layer,
+  });
+  await import("./scriptTag.js");
+  layer.push(["event", "add_to_cart"], ["event", "purchase"]);
+  layer.push(["event", "add_to_cart", {}, "gtm"]);
+  expect(events).toEqual(["add_to_cart", "purchase", "add_to_cart"]);
+});

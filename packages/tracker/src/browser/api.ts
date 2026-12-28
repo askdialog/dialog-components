@@ -10,7 +10,11 @@ import {
   type TrackedEventName,
 } from "../core/eventNames.js";
 import { currentContext, currentPage } from "./page.js";
-import { claimPageViewSource, isViewSource } from "./registry.js";
+import {
+  claimPageViewSource,
+  isViewSource,
+  type PageOptions,
+} from "./registry.js";
 import { warn } from "./warn.js";
 import { watchPageViews } from "./pageViews.js";
 import {
@@ -23,9 +27,11 @@ import {
 
 export { identifiers, type TrackerIdentifiers } from "./tracker.js";
 
-export interface InitOptions {
-  apiKey: string;
-  pageViews?: boolean;
+export interface InitOptions
+  extends Pick<
+    PageOptions,
+    "apiKey" | "platform" | "pageViews" | "commerceSource" | "commerceOverrides"
+  > {
   // Undocumented: another API origin, for staging or a local stack.
   apiUrl?: string;
   // Undocumented: the producer of automatic page views.

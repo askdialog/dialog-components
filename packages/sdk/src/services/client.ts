@@ -65,13 +65,5 @@ export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
     source: page.pageViewSource,
   });
 
-  return {
-    consent,
-    track(name, params) {
-      const owner =
-        page.commerceSource ??
-        (page.platform === "shopify" ? "shopify-pixel" : "sdk");
-      trackSdkEvent(name, params, owner);
-    },
-  };
+  return { consent, track: trackSdkEvent };
 };

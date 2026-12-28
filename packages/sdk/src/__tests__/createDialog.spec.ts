@@ -117,3 +117,23 @@ it("keeps a server-side client inert if a browser becomes available later", () =
   expect(api.track).not.toHaveBeenCalled();
   expect(layer).toEqual([]);
 });
+
+it("retains the original checkout exception across client calls and merchant edits", () => {
+  const commerceOverrides = { purchase: "sdk" } as const;
+  const first = createDialog({
+    ...key,
+    tracking: { commerce: "gtm", commerceOverrides },
+  });
+  Object.assign(commerceOverrides, { purchase: "gtm" });
+  const second = createDialog({
+    ...key,
+    tracking: { commerceOverrides: { purchase: "gtm", add_to_cart: "sdk" } },
+  });
+  first.track("add_to_cart");
+  second.track("purchase", { transaction_id: "order" });
+  expect(api.track).toHaveBeenCalledExactlyOnceWith(
+    "purchase",
+    { transaction_id: "order" },
+    "sdk",
+  );
+});
