@@ -56,6 +56,18 @@ it("fills missing shared values without retaining client settings or overriding 
   });
 });
 
+it("retains the pixel for an older Shopify reservation without a commerce source", () => {
+  vi.stubGlobal("window", {
+    [Symbol.for("@askdialog/page/v1")]: {
+      ...key,
+      platform: "shopify",
+      pageViews: false,
+    },
+  });
+  const page = reservePage({ ...key, commerceSource: "sdk" });
+  expect(page?.commerceSource).toBe("shopify-pixel");
+});
+
 it("refuses an incompatible key before it can fill any gaps", () => {
   vi.stubGlobal("window", {});
   const warnings: string[] = [];

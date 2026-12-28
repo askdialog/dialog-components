@@ -53,13 +53,29 @@ it("uses the first explicit owner across clients without suppressing Dialog inte
   expect(layer).toEqual([{ event: "dialog_product_add", query_id: "query" }]);
 });
 
-it("uses the Shopify pixel by default", () => {
-  const client = createDialog({ ...key, platform: "shopify" });
-  client.track("purchase");
-  expect(api.init).toHaveBeenCalledWith(
+it("keeps commerce with the Shopify pixel when another client requests SDK tracking", () => {
+  const first = createDialog({ ...key, platform: "shopify" });
+  const second = createDialog({
+    ...key,
+    tracking: { commerce: "sdk", pageViews: "sdk" },
+  });
+  first.track("purchase");
+  second.track("add_to_cart");
+  expect(api.init).toHaveBeenLastCalledWith(
     expect.objectContaining({ pageViews: false }),
   );
   expect(api.track).not.toHaveBeenCalled();
+});
+
+it("ignores Shopify defaults on a page already identified as custom", () => {
+  const client = createDialog({ ...key, platform: "custom" });
+  createDialog({ ...key, platform: "shopify" });
+  client.track("purchase");
+  expect(api.track).toHaveBeenCalledExactlyOnceWith(
+    "purchase",
+    undefined,
+    "sdk",
+  );
 });
 
 it("allows a Shopify storefront without a pixel to delegate only page views to GTM", () => {
