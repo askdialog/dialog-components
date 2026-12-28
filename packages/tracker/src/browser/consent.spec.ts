@@ -41,6 +41,10 @@ it("requires the live Shopify decision even for legacy or persisted grants", asy
   consent(true);
   expect(changes).toEqual([true]);
   expect((await identifiers()).dialog_visitor_id).toBe("shopper");
+  allowed.mockReturnValue(false);
+  consent(true);
+  expect(changes).toEqual([true, false]);
+  expect((await identifiers()).dialog_visitor_id).toBeUndefined();
 });
 
 it("accepts a headless Shopify relay but no inferred grant", async () => {
@@ -134,9 +138,37 @@ it("keeps local decisions working when cross-tab messaging is blocked", async ()
 });
 
 it("rechecks a queued grant if Shopify becomes available before initialization", async () => {
-  const { init, consent, identifiers } = await import("../index.js");
+  const { init, consent, identifiers, onConsentChange } = await import(
+    "../index.js"
+  );
+  const report = vi.fn();
+  onConsentChange(report);
   consent(true);
+  onConsentChange(report);
   Object.assign(window, { Shopify: { shop: "demo.myshopify.com" } });
   init(config);
   expect((await identifiers()).dialog_visitor_id).toBeUndefined();
+  expect(report).not.toHaveBeenCalled();
+});
+
+it("relays an early refusal when the tracker connects, once and with its original time", async () => {
+  vi.useFakeTimers();
+  const postMessage = vi.fn();
+  Object.assign(window, {
+    BroadcastChannel: class {
+      postMessage = postMessage;
+    },
+  });
+  const { init, consent, onConsentChange } = await import("../index.js");
+  const report = vi.fn();
+  const observedAt = Date.now();
+  consent(false);
+  onConsentChange(report);
+  vi.advanceTimersByTime(10);
+  init(config);
+  init(config);
+  expect(report).toHaveBeenCalledExactlyOnceWith(false);
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ granted: false, observedAt }),
+  );
 });

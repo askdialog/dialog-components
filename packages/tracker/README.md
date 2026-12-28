@@ -75,7 +75,7 @@ consent(granted, { source: "cmp", observedAt });
 - The SDK and script accept the same options. For example, `dialogTrack("consent", true, { source: "gtm", observedAt })`.
 - On a storefront exposing `window.Shopify`, a grant requires `Shopify.customerPrivacy.analyticsProcessingAllowed()` to return true. Relay the decision again once the API is ready. A headless `platform: "shopify"` client without the global can relay the actual Shopify decision via `consent(granted)` or `{ source: "shopify" }`.
 - `declared` and `persisted` are initial defaults only. They cannot restore a revoked grant. Live decisions propagate to open same-origin tabs with the same API key when BroadcastChannel is available. The channel carries no visitor or event data. Platform adapters remain responsible for initial and restored decisions.
-- `onConsentChange(listener)` immediately reports a known decision, then each change, and returns an unsubscribe function. It returns `undefined` when an older tracker owns the page without this capability. In that case keep using the existing adapter. Older trackers can ignore the second argument to `consent`.
+- `onConsentChange(listener)` reports the known decision once initialized, then each change, and returns an unsubscribe function. It returns `undefined` when an older tracker owns the page without this capability. In that case keep using the existing adapter. Older trackers can ignore the second argument to `consent`.
 
 ## Other exports
 

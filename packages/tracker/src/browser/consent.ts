@@ -29,6 +29,7 @@ type ShopifyWindow = Window & {
 };
 
 let current: Decision | undefined;
+let connected = false;
 let lastRemote: Decision | undefined;
 let channel: BroadcastChannel | undefined;
 const listeners = new Set<Listener>();
@@ -44,7 +45,7 @@ export const subscribeConsent = (listener: Listener): (() => void) => {
     }
   };
   listeners.add(report);
-  if (current !== undefined) report(current.granted);
+  if (connected && current !== undefined) report(current.granted);
 
   return () => listeners.delete(report);
 };
@@ -73,9 +74,6 @@ const platformAllowsGrant = (source: ConsentOptions["source"]): boolean => {
     source === "shopify"
   );
 };
-
-const canGrant = (source: ConsentOptions["source"]): boolean =>
-  (!isFallback(source) || current === undefined) && platformAllowsGrant(source);
 
 const isStale = (
   observedAt: number,
@@ -111,6 +109,15 @@ const notify = (granted: boolean): void => {
 const withdrawalOrigin = (decision: Decision) =>
   decision.withdrawn === true ? "remote" : "local";
 
+const announce = (decision: Decision, broadcast: boolean): void => {
+  if (!connected) return;
+  const { granted, observedAt, withdrawn } = decision;
+  if (broadcast && !isFallback(decision.source)) {
+    publish({ granted, observedAt, withdrawn });
+  }
+  notify(granted);
+};
+
 const accept = (
   decision: Decision,
   onDecision: OnDecision,
@@ -126,13 +133,25 @@ const accept = (
     previous === true ? withdrawalOrigin(decision) : undefined,
   );
   if (previous === granted || current !== decision) return;
-  if (broadcast)
-    publish({
-      granted,
-      observedAt: decision.observedAt,
-      withdrawn: previous === true,
-    });
-  notify(granted);
+  if (broadcast) decision.withdrawn = previous === true;
+  announce(decision, broadcast);
+};
+
+const checkGrant = (
+  source: ConsentOptions["source"],
+  onDecision: OnDecision,
+): boolean => {
+  if (platformAllowsGrant(source))
+    return !isFallback(source) || current === undefined;
+  // A fresh Shopify check can revoke a previously valid decision.
+  if (
+    current?.granted === true &&
+    (window as ShopifyWindow).Shopify !== undefined
+  ) {
+    accept({ granted: false, observedAt: Date.now() }, onDecision, true);
+  }
+
+  return false;
 };
 
 export const decideConsent = (
@@ -141,11 +160,11 @@ export const decideConsent = (
   { source, observedAt }: ConsentOptions = {},
 ): void => {
   if (observedAt !== undefined && isStale(observedAt, granted, false)) return;
-  if (granted && !canGrant(source)) return;
+  if (granted && !checkGrant(source, onDecision)) return;
   accept(
     { granted, source, observedAt: observedAt ?? Date.now() },
     onDecision,
-    !isFallback(source),
+    true,
   );
 };
 
@@ -155,7 +174,7 @@ const receive = (data: Decision | null, onDecision: OnDecision): void => {
     isStale(data.observedAt, data.granted, true)
   )
     return;
-  if (data.granted && !platformAllowsGrant(undefined)) return;
+  if (data.granted && !checkGrant(undefined, onDecision)) return;
   lastRemote = data;
   accept(data, onDecision, false);
 };
@@ -164,8 +183,6 @@ export const connectConsent = (
   apiKey: string,
   onDecision: OnDecision,
 ): void => {
-  if (current?.granted === true && !platformAllowsGrant(current.source))
-    current = undefined;
   try {
     channel = new window.BroadcastChannel("@askdialog/consent/" + apiKey);
     channel.onmessage = ({ data }: MessageEvent<Decision>) =>
@@ -173,4 +190,9 @@ export const connectConsent = (
   } catch {
     // Embedded contexts can block cross-tab messaging.
   }
+  // The key and platform are unknown before init. Only expose a validated decision.
+  connected = true;
+  if (current?.granted === true && !platformAllowsGrant(current.source))
+    current = undefined;
+  if (current !== undefined) announce(current, true);
 };
