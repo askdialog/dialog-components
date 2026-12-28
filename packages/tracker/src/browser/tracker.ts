@@ -5,7 +5,7 @@ import {
   type StorefrontVisitor,
   type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
-import { sendStorefrontEvent } from "../core/sender.js";
+import { cancelDeliveries, sendStorefrontEvent } from "../core/sender.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
 import { pageViewsDisabled } from "./registry.js";
 import { resolveEventSource } from "./pageViews.js";
@@ -139,6 +139,7 @@ export const denyConsent = (): void => {
   denials += 1;
   heldEvents.length = 0;
   if (withdrawn) {
+    cancelDeliveries();
     enqueue(forgetDialogIdentity);
   }
   notify();

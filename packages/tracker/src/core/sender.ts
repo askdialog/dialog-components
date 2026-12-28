@@ -22,6 +22,7 @@ const retries = new Map<Batch, ReturnType<typeof setTimeout>>();
 let pendingKeepaliveBytes = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let queuedEvents = 0;
+let withdrawals = 0;
 
 // Past the budget, the browser refuses a keepalive request outright, even on a hidden page:
 // a batch over it goes as a plain request, which a page that is only hidden still completes.
@@ -52,11 +53,20 @@ const post = async (batch: Batch): Promise<number> => {
     });
 };
 
+const settleBatch = (batch: Batch): void => {
+  batch.settles.forEach((settle) => settle());
+};
+
 // Status 0 is no answer.
 const deliver = async (batch: Batch): Promise<void> => {
+  const withdrawalsAtSend = withdrawals;
   const status = await post(batch);
   const retryable = status === 0 || status === 429 || status >= 500;
-  if (retryable && batch.retries < MAX_RETRIES) {
+  if (
+    retryable &&
+    batch.retries < MAX_RETRIES &&
+    withdrawalsAtSend === withdrawals
+  ) {
     const delay =
       RETRY_DELAY_MS * 2 ** batch.retries++ + Math.random() * RETRY_JITTER_MS;
     retries.set(
@@ -66,7 +76,7 @@ const deliver = async (batch: Batch): Promise<void> => {
 
     return;
   }
-  batch.settles.forEach((settle) => settle());
+  settleBatch(batch);
 };
 
 const retry = (batch: Batch): void => {
@@ -75,10 +85,25 @@ const retry = (batch: Batch): void => {
   void deliver(batch);
 };
 
-const flush = (): void => {
+const drainQueue = (): Batch[] => {
   clearTimeout(idleTimer);
   queuedEvents = 0;
-  queue.splice(0).forEach((batch) => void deliver(batch));
+
+  return queue.splice(0);
+};
+
+export const cancelDeliveries = (): void => {
+  withdrawals += 1;
+  drainQueue().forEach(settleBatch);
+  for (const [batch, timer] of retries) {
+    clearTimeout(timer);
+    settleBatch(batch);
+  }
+  retries.clear();
+};
+
+const flush = (): void => {
+  drainQueue().forEach((batch) => void deliver(batch));
 };
 
 const leave = (): void => {
