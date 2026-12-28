@@ -31,18 +31,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("connects a ready widget to a missing handler without replacing its client", () => {
-  const instance = { apiKey: options.apiKey };
-  vi.stubGlobal("dialog", { instance });
-  window.addEventListener("dialog:sdk-events-ready", ready);
-  const client = new Dialog(options);
-  client.trackOpenedSearch({
-    surface: "autocomplete",
-    search_type: "lexical",
-  });
-  expect(window.dialog?.instance).toBe(instance);
-  expect(events).toEqual([DialogEvents.TRACK_OPENED_SEARCH]);
-});
+it.each(["sdk announcement", "direct widget notification"])(
+  "connects a missing handler through %s without replacing its client",
+  (path) => {
+    const instance = { apiKey: options.apiKey };
+    vi.stubGlobal("dialog", { instance });
+    if (path === "sdk announcement") {
+      window.addEventListener("dialog:sdk-events-ready", ready);
+    }
+    const client = new Dialog(options);
+    client.trackOpenedSearch({
+      surface: "autocomplete",
+      search_type: "lexical",
+    });
+    if (path === "direct widget notification") {
+      expect(events).toEqual([]);
+      ready();
+      ready();
+    }
+    expect(window.dialog?.instance).toBe(instance);
+    expect(events).toEqual([DialogEvents.TRACK_OPENED_SEARCH]);
+  },
+);
 
 it("reconnects a previous bundle's queue only for a matching key", () => {
   const owner = new Dialog(options);

@@ -1,4 +1,4 @@
-import { supportsBufferedEvents } from "./services/sdkEvents";
+import { canBufferTracking } from "./services/sdkEvents";
 import {
   AssistantEvent,
   AssistantEventPayload,
@@ -83,9 +83,7 @@ export class EventsHandler {
     if (this._target === null) return false;
 
     return (
-      !tracking ||
-      this._target === undefined ||
-      supportsBufferedEvents(this._target)
+      !tracking || this._target === undefined || canBufferTracking(this._target)
     );
   }
 

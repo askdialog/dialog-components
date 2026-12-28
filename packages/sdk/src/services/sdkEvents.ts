@@ -1,17 +1,15 @@
 import type { EventsHandler } from "../EventsHandler";
 
 // Older SDKs can emit assistant commands without knowing how to pause tracking.
-export const supportsBufferedEvents = (
-  handler?: Partial<EventsHandler>,
-): boolean =>
+export const canBufferTracking = (handler?: Partial<EventsHandler>): boolean =>
   typeof handler?.emitExternalEvent === "function" &&
   typeof handler.notifyConsumerReady === "function" &&
   typeof handler.notifyConsumerGone === "function";
 
-// A late SDK asks the widget to recheck its listener and consent.
-// Only the widget can signal that the shared queue may drain.
+// This is an optional probe. Older widgets still call notifyConsumerReady
+// directly on attach or grant. Silence never implies consent.
 export const announceSdkEvents = (): void => {
-  if (supportsBufferedEvents(window.dialog?.instance?.eventsHandler)) {
+  if (canBufferTracking(window.dialog?.instance?.eventsHandler)) {
     window.dispatchEvent(new Event("dialog:sdk-events-ready"));
   }
 };
