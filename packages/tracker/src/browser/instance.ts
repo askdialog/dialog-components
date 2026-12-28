@@ -12,7 +12,12 @@ import { subscribeConsent } from "./consent.js";
 import { warn } from "./warn.js";
 import { failStart, readiness, subscribeVisitor } from "./tracker.js";
 
+// A late pre-bridge widget spreads the layer record into a second native call.
+// Symbols survive that spread but never enter a JSON event.
+export const NATIVE_DELIVERED = Symbol.for("@askdialog/native-delivered/v1");
+
 const localInstance = {
+  supportsDialogBridge: true,
   api: { consent, identifiers, init, track },
   supportsPageRegistry: true,
   failStart,
@@ -22,6 +27,7 @@ const localInstance = {
 };
 
 interface TrackerInstance {
+  supportsDialogBridge?: boolean;
   api?: Partial<typeof localInstance.api>;
   failStart?: typeof failStart;
   readiness?: typeof readiness;
@@ -91,6 +97,8 @@ export function init(options: InitOptions): void {
 // older tracker must check the owner before the event enters the consent queue.
 export function track(...args: Parameters<typeof record>): void {
   const [name, params, rawSource] = args;
+  const forwarded: { [NATIVE_DELIVERED]?: unknown } | undefined = params;
+  if (forwarded?.[NATIVE_DELIVERED] === name) return;
   const source = eventSource(rawSource);
   if (name === CONSENT_QUEUE_FILL || !allowsEvent(name, source)) return;
   const instance = getTrackerInstance();

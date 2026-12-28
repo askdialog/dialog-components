@@ -830,3 +830,48 @@ client.onAssistantEvent((event) => {
   }
 });
 ```
+
+### Dialog event bridge (internal rollout)
+
+The bridge stays off by default. A controlled loader can start it immediately
+after `createDialog(options)` initializes tracking, before any surface emits
+events. No UI is required. Only pass `"native-only"` on pages guaranteed to have
+no PostHog receiver. Otherwise authorized callbacks wait for it without a cap.
+
+```ts
+const client = createDialog(options);
+startDialogEventBridge(options.apiKey);
+```
+
+The first activation owns the page. A different key, an unsupported tracker or an
+existing legacy receiver keeps its original path. The widget checks
+`getDialogEventBridge(apiKey)` before installing its layer listener. If absent,
+keep the existing receiver. If present, skip that listener and use the bridge.
+
+```ts
+function connectReceiver(apiKey: string) {
+  const bridge = getDialogEventBridge(apiKey);
+  if (!bridge) return connectLegacyReceiver();
+
+  const detachContext = bridge.attachContext(readCurrentMarket);
+  // After the SDK CustomEvent listener and PostHog identity are both ready
+  const detachReceiver = bridge.attachPostHog((name, properties, occurrence) => {
+    const { catalogue_tracked, ...payload } = properties;
+    capture(name, payload, occurrence);
+  });
+  return () => {
+    detachReceiver();
+    detachContext();
+  };
+}
+```
+
+Use `occurrence` on both the callback and the SDK event's `detail` for the
+original epoch milliseconds (`time`), `url`, `locale`, `country_code` and
+`page_product_id`. Detach before removing the listener, reattach on grant and
+detach both on unmount. Refusal discards pending callbacks.
+
+Roll out the compatible receiver before enabling this in loaders. A late older
+widget still receives legacy inputs and skips native records already handled
+by the bridge. Older SDKs and widgets with independent buffers cannot reconstruct
+a shared order or enforce a combined pending limit across sources.

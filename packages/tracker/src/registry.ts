@@ -1,6 +1,12 @@
 import { getTrackerInstance } from "./browser/instance.js";
 
+export { NATIVE_DELIVERED } from "./browser/instance.js";
+
+export const supportsDialogBridge = (): boolean =>
+  getTrackerInstance().supportsDialogBridge === true;
+
 export {
+  currentPageOptions,
   allowsEvent,
   MAX_PENDING_EVENTS,
   reservePage,
