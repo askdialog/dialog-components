@@ -1,5 +1,9 @@
 import { consent, init } from "@askdialog/tracker";
-import { type PageOptions, reservePage } from "@askdialog/tracker/registry";
+import {
+  allowsEvent,
+  type PageOptions,
+  reservePage,
+} from "@askdialog/tracker/registry";
 import { config } from "../config";
 import type { DialogClient } from "../createDialog";
 import { trackSdkEvent } from "../events/trackSdkEvent";
@@ -65,13 +69,13 @@ export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
     source: page.pageViewSource,
   });
 
+  if (!hasLegacyTracker()) return { consent, track: trackSdkEvent };
+
   return {
     consent,
     track(name, params) {
-      const owner =
-        page.commerceSource ??
-        (page.platform === "shopify" ? "shopify-pixel" : "sdk");
-      trackSdkEvent(name, params, owner);
+      const allowed: boolean = allowsEvent(name, "sdk", page);
+      if (allowed) trackSdkEvent(name, params);
     },
   };
 };

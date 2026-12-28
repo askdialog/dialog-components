@@ -22,7 +22,9 @@ export type TrackedEventName =
 // `page_view` is the tracker's own: `track` refuses it.
 export type StorefrontEventName = "page_view" | TrackedEventName;
 
+export const isCommerceEventName = (name: unknown): name is CommerceEventName =>
+  (COMMERCE_EVENT_NAMES as readonly unknown[]).includes(name);
+
 export const isTrackedEventName = (name: unknown): name is TrackedEventName =>
   typeof name === "string" &&
-  ((COMMERCE_EVENT_NAMES as readonly string[]).includes(name) ||
-    name.startsWith(DIALOG_EVENT_PREFIX));
+  (isCommerceEventName(name) || name.startsWith(DIALOG_EVENT_PREFIX));

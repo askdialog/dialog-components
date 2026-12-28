@@ -1,1 +1,5 @@
-export { reservePage, type PageOptions } from "./browser/registry.js";
+export {
+  allowsEvent,
+  reservePage,
+  type PageOptions,
+} from "./browser/registry.js";

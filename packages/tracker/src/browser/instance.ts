@@ -1,10 +1,11 @@
-import { hasPageKey, resolvePageOptions } from "./registry.js";
+import { allowsEvent, hasPageKey, resolvePageOptions } from "./registry.js";
 import {
   consent,
+  eventSource,
   identifiers,
   type InitOptions,
+  track as record,
   init as startTracker,
-  track,
 } from "./api.js";
 import { warn } from "./warn.js";
 import { failStart, readiness, subscribeVisitor } from "./tracker.js";
@@ -79,5 +80,19 @@ export function init(options: InitOptions): void {
     }
   } catch {
     // Invalid commands and older trackers must not interrupt the host page.
+  }
+}
+
+// Both old scripts calling the global API and new clients delegating to an
+// older tracker must check the owner before the event enters the consent queue.
+export function track(...args: Parameters<typeof record>): void {
+  const [name, params, rawSource] = args;
+  const source = eventSource(rawSource);
+  if (!allowsEvent(name, source)) return;
+  const instance = getTrackerInstance();
+  if (instance === localInstance) {
+    record(name, params, source);
+  } else {
+    instance.api?.track?.(name, params, source);
   }
 }

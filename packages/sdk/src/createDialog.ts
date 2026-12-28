@@ -18,6 +18,8 @@ export interface CreateDialogOptions
     pageViews?: TrackingOwner;
     /** Only the SDK owner forwards commerce calls made through this client. */
     commerce?: TrackingOwner;
+    /** Set exceptions alongside the initial owner, e.g. { purchase: "gtm" }. */
+    commerceOverrides?: PageOptions["commerceOverrides"];
   };
 }
 
@@ -29,7 +31,7 @@ export interface DialogClient {
 const reserve = (options?: CreateDialogOptions) => {
   const { apiKey, platform, locale, countryCode, currency, tracking } =
     options ?? { apiKey: "" };
-  const views = tracking?.pageViews;
+  const { pageViews: views, commerce, commerceOverrides } = tracking ?? {};
   const enabled = views === "sdk" || views === "gtm";
 
   return reserveClientPage({
@@ -40,7 +42,8 @@ const reserve = (options?: CreateDialogOptions) => {
     currency,
     pageViews: enabled || views === "shopify-pixel" ? enabled : undefined,
     pageViewSource: enabled ? views : undefined,
-    commerceSource: tracking?.commerce,
+    commerceSource: commerce,
+    commerceOverrides,
   });
 };
 

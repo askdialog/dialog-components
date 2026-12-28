@@ -1,6 +1,14 @@
+import type { StorefrontSource } from "../core/envelope.js";
+import {
+  COMMERCE_EVENT_NAMES,
+  type CommerceEventName,
+  isCommerceEventName,
+} from "../core/eventNames.js";
 import { warn } from "./warn.js";
 
 const registryKey = Symbol.for("@askdialog/page/v1");
+
+type CommerceOwner = "sdk" | "gtm" | "shopify-pixel";
 
 export interface PageOptions {
   apiKey: string;
@@ -10,7 +18,8 @@ export interface PageOptions {
   currency?: string;
   pageViews?: boolean;
   pageViewSource?: "sdk" | "gtm";
-  commerceSource?: "sdk" | "gtm" | "shopify-pixel";
+  commerceSource?: CommerceOwner;
+  commerceOverrides?: Partial<Record<CommerceEventName, CommerceOwner>>;
 }
 
 type DialogPage = Window & {
@@ -49,19 +58,55 @@ export const hasPageKey = (options: unknown): options is PageOptions =>
 export const isViewSource = (value: unknown): value is ViewSource =>
   value === "sdk" || value === "gtm";
 
+const isCommerceOwner = (value: unknown): value is CommerceOwner =>
+  value === "shopify-pixel" || isViewSource(value);
+
+const fillOverrides = (
+  reservation: PageOptions,
+  overrides: PageOptions["commerceOverrides"],
+): void => {
+  if (overrides == null) return;
+  for (const name of COMMERCE_EVENT_NAMES) {
+    const owner = overrides[name];
+    if (isCommerceOwner(owner)) {
+      (reservation.commerceOverrides ??= {})[name] ??= owner;
+    }
+  }
+};
+
 const fillCommerce = (reservation: PageOptions, options: PageOptions): void => {
   if (reservation.commerceSource !== undefined) return;
 
   // Older SDKs recorded only the platform when the Shopify pixel owned commerce.
-  const source = options.commerceSource;
-  if (
-    reservation.platform !== "shopify" &&
-    (source === "shopify-pixel" || isViewSource(source))
-  ) {
-    reservation.commerceSource = source;
+  if (reservation.platform === "shopify") {
+    reservation.commerceSource = "shopify-pixel";
+
+    return;
+  }
+  fillOverrides(reservation, options.commerceOverrides);
+  if (isCommerceOwner(options.commerceSource)) {
+    reservation.commerceSource = options.commerceSource;
   } else if ((reservation.platform ?? options.platform) === "shopify") {
     reservation.commerceSource = "shopify-pixel";
   }
+};
+
+const currentPageOptions = (): Readonly<PageOptions> | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const page: DialogPage = window;
+
+  return page[registryKey];
+};
+
+export const allowsEvent = (
+  name: unknown,
+  source: StorefrontSource,
+  page = currentPageOptions(),
+): boolean => {
+  if (!isCommerceEventName(name) || page === undefined) return true;
+  const owner = page.commerceOverrides?.[name] ?? page.commerceSource;
+
+  return owner === undefined ? page.platform !== "shopify" : owner === source;
 };
 
 const fillPageViews = (
@@ -73,6 +118,8 @@ const fillPageViews = (
   }
   if (typeof options.pageViews === "boolean") {
     reservation.pageViews ??= options.pageViews;
+  } else if (reservation.platform === "shopify") {
+    reservation.pageViews ??= false;
   }
 };
 

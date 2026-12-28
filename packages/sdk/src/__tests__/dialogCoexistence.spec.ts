@@ -168,3 +168,11 @@ it("does not claim a partial legacy tracker", () => {
   expect(window.dialog).toBeUndefined();
   expect(localStorage.length).toBe(0);
 });
+
+it("keeps Shopify commerce with the pixel when the legacy tracker has no registry", () => {
+  vi.stubGlobal("__dialogTracker", { api });
+  const shop = { ...options, platform: "shopify" };
+  const client = new Dialog(shop);
+  client.track("purchase");
+  expect(api.track).not.toHaveBeenCalled();
+});
