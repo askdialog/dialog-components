@@ -101,10 +101,10 @@ const createBridge = (layer: unknown[], nativeOnly: boolean): PageBridge => {
   };
   (window as BridgeWindow)[bridgeKey] = bridge;
   queue?.observeConsent();
-  observeLayer(layer, (name, properties) => {
+  observeLayer(layer, (name, properties, allows) => {
     const context = market();
-    deliverNative(name, properties, context);
-    if (isCatalogueEvent(name)) return;
+    deliverNative(name, properties, context, allows);
+    if (isCatalogueEvent(name) || !allows("posthog")) return;
     queue?.emit(() => {
       const at = occurrence(context);
       const snapshot = JSON.parse(JSON.stringify(properties)) as Record<
