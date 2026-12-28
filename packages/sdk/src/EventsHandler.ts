@@ -1,3 +1,4 @@
+import { supportsBufferedEvents } from "./services/sdkEvents";
 import {
   AssistantEvent,
   AssistantEventPayload,
@@ -12,6 +13,21 @@ interface BufferedEvent {
   payload?: DialogEvent["payload"];
 }
 
+// Merchants can reuse a results or checkout array before consent arrives.
+const snapshot = (
+  payload?: DialogEvent["payload"],
+): BufferedEvent["payload"] => {
+  if (payload === undefined) return undefined;
+  const copy = { ...payload };
+  if ("items" in copy && Array.isArray(copy.items)) {
+    return Object.assign(copy, {
+      items: copy.items.map((item) => ({ ...item })),
+    });
+  }
+
+  return copy;
+};
+
 // Tracking events can fire (e.g. add-to-cart on page load) before the host app
 // has mounted its listener. We buffer those until a consumer signals readiness,
 // then flush, so none are dispatched into the void.
@@ -22,20 +38,6 @@ const BUFFERED_EVENT_TYPES: ReadonlySet<DialogEvent["type"]> = new Set([
   DialogEvents.TRACK_VIEW_SEARCH_RESULTS,
   DialogEvents.TRACK_SELECT_SEARCH_RESULT,
 ]);
-
-// Older SDKs can emit assistant commands without knowing how to pause tracking.
-const supportsBufferedEvents = (handler?: Partial<EventsHandler>): boolean =>
-  typeof handler?.emitExternalEvent === "function" &&
-  typeof handler.notifyConsumerReady === "function" &&
-  typeof handler.notifyConsumerGone === "function";
-
-// A late SDK asks the widget to recheck its listener and consent.
-// Only the widget can signal that the shared queue may drain.
-export const announceSdkEvents = (): void => {
-  if (supportsBufferedEvents(window.dialog?.instance?.eventsHandler)) {
-    window.dispatchEvent(new Event("dialog:sdk-events-ready"));
-  }
-};
 
 export class EventsHandler {
   private _locale: string;
@@ -69,7 +71,7 @@ export class EventsHandler {
       return this._target.emitExternalEvent(type, payload);
     }
     if (tracking && (!this._consumerReady || this._draining)) {
-      this._bufferedEvents.push({ type, payload });
+      this._bufferedEvents.push({ type, payload: snapshot(payload) });
 
       return;
     }

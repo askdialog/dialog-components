@@ -2,7 +2,7 @@ export * from "./createDialog";
 export * from "./Dialog";
 export * from "./DialogSearchError";
 export * from "./events";
-export { EventsHandler } from "./EventsHandler";
+export * from "./EventsHandler";
 export * from "./impressions";
 export * from "./search";
 export * from "./services/aiSearch";

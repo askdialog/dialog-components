@@ -35,7 +35,8 @@ import {
   SelectSearchResultParams,
   ViewSearchResultsParams,
 } from "./types/searchAnalytics";
-import { announceSdkEvents, EventsHandler } from "./EventsHandler";
+import { EventsHandler } from "./EventsHandler";
+import { announceSdkEvents } from "./services/sdkEvents";
 import {
   applyAssistantProduct,
   assistantContext,

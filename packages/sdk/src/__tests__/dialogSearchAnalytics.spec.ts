@@ -93,6 +93,7 @@ describe("EventsHandler search event buffering", () => {
       ...envelope,
       items: [item],
     });
+    item.position = 99;
     expect(dispatchEvent).not.toHaveBeenCalled();
 
     eventsHandler.notifyConsumerReady();
@@ -113,7 +114,10 @@ describe("EventsHandler search event buffering", () => {
         name: DIALOG_CUSTOM_EVENT,
         detail: {
           type: DialogEvents.TRACK_SELECT_SEARCH_RESULT,
-          payload: { ...envelope, items: [item] },
+          payload: {
+            ...envelope,
+            items: [{ product_id: "product-1", position: 22 }],
+          },
         },
       },
     ]);
