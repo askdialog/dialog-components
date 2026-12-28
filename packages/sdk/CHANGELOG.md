@@ -1,5 +1,34 @@
 # @askdialog/dialog-sdk
 
+## 3.24.0
+
+### Minor Changes
+
+- 1471490: Reserve the native consent queue saturation diagnostic and expose its catalogue type. Reporting stays disabled until the collector and analytics readers are ready.
+- 844a65a: Use `createDialog` to initialize tracking without mounting the assistant. Compatible clients share the page's tracking settings. A refused API key cannot send events or change consent through its client.
+- 8a66584: Add an optional SDK bridge for native Dialog interactions before the widget loads. Compatible receivers share pending analytics callbacks in occurrence order. Existing integrations keep their current delivery path.
+- b103d5d: Share consent transitions across compatible clients and same-origin tabs. Check Shopify Customer Privacy before accepting grants on Shopify storefronts. Consent adapters can subscribe to accepted decisions and pass the observation time of delayed signals.
+- 272f6b6: Choose a producer for each commerce action with commerceOverrides at initialization. SDK and script calls respect the same choices, including split checkouts where a different integration reports purchases.
+
+### Patch Changes
+
+- 0865148: Separate assistant startup from functional user identity and tracker setup. Existing `new Dialog()` integrations continue to load the assistant automatically.
+- b41a63f: Keep the first 50 pending SDK tracking callbacks and replay them in order after consent and widget readiness. A compatible tracker discards pending callbacks on refusal or withdrawal. The tracker registry exports the shared pending event limit and a synchronous availability check.
+- e525757: Reconnect buffered Search, cart and checkout events when the widget loads before the SDK. Preserve the active client and wait for the widget's listener and consent before dispatch.
+- debcacf: Keep the first assistant and its queued events when several Dialog integrations use the same API key. The legacy constructor now shares tracking with `createDialog()`. A different key warns and leaves the existing integration untouched.
+- 53747b8: Keep Shopify commerce events with the pixel when another SDK client starts on the same page. Stores without the pixel can still select SDK or GTM tracking on the first Shopify call.
+- 57f451c: Discard queued storefront events and cancel retries when a shopper withdraws consent. A failure from an earlier request can no longer restart delivery.
+- Updated dependencies [1471490]
+- Updated dependencies [47d6972]
+- Updated dependencies [844a65a]
+- Updated dependencies [b41a63f]
+- Updated dependencies [8a66584]
+- Updated dependencies [b103d5d]
+- Updated dependencies [53747b8]
+- Updated dependencies [272f6b6]
+- Updated dependencies [57f451c]
+  - @askdialog/tracker@0.6.0
+
 ## 3.23.0
 
 ### Minor Changes

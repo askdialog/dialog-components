@@ -1,5 +1,22 @@
 # @askdialog/tracker
 
+## 0.6.0
+
+### Minor Changes
+
+- 1471490: Reserve the native consent queue saturation diagnostic and expose its catalogue type. Reporting stays disabled until the collector and analytics readers are ready.
+- 47d6972: Add `reservePage` from `@askdialog/tracker/registry` for lightweight loaders. Compatible bundles share explicit settings and refuse another API key before starting the tracker.
+- 844a65a: Use `createDialog` to initialize tracking without mounting the assistant. Compatible clients share the page's tracking settings. A refused API key cannot send events or change consent through its client.
+- b41a63f: Keep the first 50 pending SDK tracking callbacks and replay them in order after consent and widget readiness. A compatible tracker discards pending callbacks on refusal or withdrawal. The tracker registry exports the shared pending event limit and a synchronous availability check.
+- 8a66584: Add an optional SDK bridge for native Dialog interactions before the widget loads. Compatible receivers share pending analytics callbacks in occurrence order. Existing integrations keep their current delivery path.
+- b103d5d: Share consent transitions across compatible clients and same-origin tabs. Check Shopify Customer Privacy before accepting grants on Shopify storefronts. Consent adapters can subscribe to accepted decisions and pass the observation time of delayed signals.
+- 272f6b6: Choose a producer for each commerce action with commerceOverrides at initialization. SDK and script calls respect the same choices, including split checkouts where a different integration reports purchases.
+
+### Patch Changes
+
+- 53747b8: Keep Shopify commerce events with the pixel when another SDK client starts on the same page. Stores without the pixel can still select SDK or GTM tracking on the first Shopify call.
+- 57f451c: Discard queued storefront events and cancel retries when a shopper withdraws consent. A failure from an earlier request can no longer restart delivery.
+
 ## 0.5.0
 
 ### Minor Changes
