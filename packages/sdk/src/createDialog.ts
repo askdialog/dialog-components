@@ -1,7 +1,6 @@
-import { consent, init, type TrackedEventName } from "@askdialog/tracker";
-import { type PageOptions, reservePage } from "@askdialog/tracker/registry";
-import { config } from "./config";
-import { trackSdkEvent } from "./events/trackSdkEvent";
+import type { TrackedEventName } from "@askdialog/tracker";
+import type { PageOptions } from "@askdialog/tracker/registry";
+import { reserveClientPage, startTracking } from "./services/client";
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -33,7 +32,7 @@ const reserve = (options?: CreateDialogOptions) => {
   const views = tracking?.pageViews;
   const enabled = views === "sdk" || views === "gtm";
 
-  return reservePage({
+  return reserveClientPage({
     apiKey,
     platform,
     locale,
@@ -52,21 +51,5 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     return { consent: () => undefined, track: () => undefined };
   }
 
-  init({
-    apiKey: page.apiKey,
-    apiUrl: config.monolithApiUrl,
-    pageViews:
-      page.pageViews ?? (page.platform === "shopify" ? false : undefined),
-    source: page.pageViewSource,
-  });
-
-  return {
-    consent,
-    track(name, params) {
-      const owner =
-        page.commerceSource ??
-        (page.platform === "shopify" ? "shopify-pixel" : "sdk");
-      trackSdkEvent(name, params, owner);
-    },
-  };
+  return startTracking(page);
 };

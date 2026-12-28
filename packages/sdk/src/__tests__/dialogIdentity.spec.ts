@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Dialog } from "../Dialog";
+import { AssistantEvents } from "../types/assistantEvent";
 
 const options = {
   apiKey: "fixture",
@@ -53,4 +54,48 @@ it("persists a new anonymous assistant identity without analytics consent", () =
   expect(client.userId).toBeTruthy();
   expect(localStorage.getItem("ANONYMOUS_CUSTOMER_ID")).toBe(client.userId);
   expect(localStorage.getItem("CUSTOMER_ID")).toBeNull();
+});
+
+it.each([
+  { first: "customer", later: undefined, expected: "customer" },
+  { first: undefined, later: "customer", expected: undefined },
+])(
+  "reports the first customer's identity with the listener's own locale when first is $first",
+  ({ first, later, expected }) => {
+    const owner = new Dialog({ ...options, userId: first });
+    const client = new Dialog({ ...options, userId: later });
+    const payloads: unknown[] = [];
+    const unsubscribe = client.eventsHandler.onAssistantEvent(({ payload }) =>
+      payloads.push(payload),
+    );
+    client.setLocale("de");
+    owner.dispatchAssistantEvent({
+      type: AssistantEvents.USER_OPENED_ASSISTANT,
+      payload: {},
+    });
+    unsubscribe();
+    expect(payloads).toEqual([
+      expect.objectContaining({ locale: "de", userId: expected }),
+    ]);
+    expect(document.getElementById("dialog-shopify-ai")?.dataset.locale).toBe(
+      "de",
+    );
+  },
+);
+
+it("does not promote a mounted assistant's unknown identity to a customer", () => {
+  document.body.innerHTML =
+    '<div id="dialog-shopify-ai" data-user-id="unknown"></div>';
+  const client = new Dialog({ ...options, userId: "different" });
+  const customers: (string | undefined)[] = [];
+  const unsubscribe = client.eventsHandler.onAssistantEvent(({ payload }) =>
+    customers.push(payload.userId),
+  );
+  client.dispatchAssistantEvent({
+    type: AssistantEvents.USER_OPENED_ASSISTANT,
+    payload: {},
+  });
+  unsubscribe();
+  expect(customers).toEqual([undefined]);
+  expect(client.userId).toBe("unknown");
 });

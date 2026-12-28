@@ -145,10 +145,8 @@ export const exposeSdkOnWindowDialog = (
   if (typeof window === "undefined") {
     return;
   }
-  window.dialog = {
-    ...window.dialog,
-    instance,
-    version,
-  };
+  const dialog = (window.dialog ??= {});
+  dialog.instance ??= instance;
+  dialog.version ??= version;
   registerDialogInstallation({ method: "sdk", version });
 };

@@ -1,12 +1,40 @@
 import { config } from "../config";
+import { EventsHandler } from "../EventsHandler";
+import { ASSISTANT_ROOT_ID, getAssistantRoot } from "./assistantRoot";
+import { resolveUserId } from "./resolveUserId";
 import type { CurrentProduct, DialogConstructor } from "../types/constructor";
 import {
   type DetailedLocaleInfo,
   getDetailedLocaleInfo,
 } from "../utils/localization";
 
-export const ASSISTANT_ROOT_ID = "dialog-shopify-ai";
 const SCRIPT_DELAY_MS = 50;
+
+interface AssistantContext {
+  userId: string;
+  eventsHandler: EventsHandler;
+  needsMount: boolean;
+}
+
+export const assistantContext = (
+  locale: string,
+  customer?: string,
+): AssistantContext => {
+  const first = window.dialog?.instance;
+  const root = getAssistantRoot();
+  const { userId: currentUser, eventsHandler } = first ?? {};
+  const userId = currentUser ?? root?.dataset.userId ?? resolveUserId(customer);
+
+  return {
+    userId,
+    eventsHandler: new EventsHandler(
+      locale,
+      customer === userId ? customer : undefined,
+      eventsHandler,
+    ),
+    needsMount: first === undefined && root === null,
+  };
+};
 
 export const writeAssistantLocale = (
   mountNode: HTMLElement,
@@ -21,7 +49,7 @@ export const writeAssistantLocale = (
 
 export const applyAssistantProduct = (product?: CurrentProduct): void => {
   // The runtime reads the first root even when a legacy integration has added a second one.
-  const mountNode = document.getElementById(ASSISTANT_ROOT_ID);
+  const mountNode = getAssistantRoot();
   if (mountNode === null) {
     console.warn(
       "Dialog: assistant mount node not found; the current product declaration has no effect.",
