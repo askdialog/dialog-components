@@ -689,6 +689,8 @@ client.track('add_to_cart', {
 
 `new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. For delayed decisions, pass the original observation time as `client.consent(granted, { observedAt })` in epoch milliseconds. The deprecated `analyticsConsent: 'granted'` option provides an initial default only. Keep it if the assistant relies on it for its own consent. Shopify storefronts exposing `window.Shopify` must also allow analytics through Customer Privacy. Pass `pageViews: false` to the constructor if another integration already sends page views.
 
+While consent is unknown, the native tracker and the legacy SDK callbacks for Search, cart and checkout each retain their first 50 eligible events in page memory. With a compatible tracker, callbacks require both consent and a ready widget. A refusal clears the pending callbacks and subsequent actions are ignored until a new grant. Detaching a widget after a grant only pauses callback delivery. An older tracker without consent notifications retains its original widget readiness behavior.
+
 Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. For purchases, map `orderValue` to `value` and `transactionId` to `transaction_id`. In both events, map `productId` to `items[].item_id` and `variantId` to `items[].item_variant`.
 
 See the [SDK tracking guide](https://docs.askdialog.com/tracking/sdk-custom/) for assistant tracking.

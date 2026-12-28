@@ -81,3 +81,76 @@ it("keeps a legacy UI emitter without delegating analytics to an ungated handler
   client.closeAssistant();
   expect(emitted).toEqual([DialogEvents.CLOSE_ASSISTANT]);
 });
+
+const consentSource = () => {
+  let decide: (granted: boolean) => void = () => {};
+  vi.stubGlobal("__dialogTracker", {
+    supportsPageRegistry: true,
+    api: { init: vi.fn(), track: vi.fn() },
+    subscribeConsent(listener: typeof decide) {
+      decide = listener;
+
+      return () => {};
+    },
+  });
+
+  return (value: boolean) => decide(value);
+};
+
+const opened = { surface: "autocomplete", search_type: "lexical" } as const;
+
+it("keeps the first 50 early callbacks across clients and waits for both readiness and consent", () => {
+  const grant = consentSource();
+  const first = new Dialog(options);
+  const second = new Dialog(options);
+  for (let i = 0; i < 50; i++) first.trackOpenedSearch(opened);
+  second.registerSubmitCheckoutEvent({ orderValue: 1 });
+  ready();
+  expect(events).toEqual([]);
+  grant(true);
+  expect(events).toEqual(Array(50).fill(DialogEvents.TRACK_OPENED_SEARCH));
+  first.eventsHandler.notifyConsumerGone();
+  for (let i = 0; i < 51; i++) first.trackOpenedSearch(opened);
+  ready();
+  expect(events).toHaveLength(101);
+});
+
+it("discards refused callbacks and leaves assistant commands usable", () => {
+  const decide = consentSource();
+  const client = new Dialog(options);
+  client.trackOpenedSearch(opened);
+  decide(false);
+  client.registerSubmitCheckoutEvent({ orderValue: 1 });
+  client.closeAssistant();
+  decide(true);
+  client.trackOpenedSearch(opened);
+  ready();
+  expect(events).toEqual([
+    DialogEvents.CLOSE_ASSISTANT,
+    DialogEvents.TRACK_OPENED_SEARCH,
+  ]);
+});
+
+it("stops a replay on withdrawal and keeps only new actions after a synchronous regrant", () => {
+  const decide = consentSource();
+  const client = new Dialog(options);
+  client.trackOpenedSearch(opened);
+  client.trackOpenedSearch(opened);
+  decide(true);
+  window.addEventListener(
+    DIALOG_CUSTOM_EVENT,
+    () => {
+      decide(false);
+      client.trackOpenedSearch(opened);
+      decide(true);
+      client.registerSubmitCheckoutEvent({ orderValue: 1 });
+    },
+    { once: true },
+  );
+  ready();
+  ready();
+  expect(events).toEqual([
+    DialogEvents.TRACK_OPENED_SEARCH,
+    DialogEvents.TRACK_SUBMIT_CHECKOUT,
+  ]);
+});
