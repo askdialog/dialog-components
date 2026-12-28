@@ -1,3 +1,4 @@
+import { isCommand } from "./layerEntries.js";
 import { watchCommands } from "./dialogLayer.js";
 import {
   consent,
@@ -9,17 +10,6 @@ import {
   type TrackedEventName,
 } from "../index.js";
 import { getTrackerInstance, getTrackerLayers } from "./instance.js";
-
-const isCommand = (entry: unknown): entry is ArrayLike<unknown> => {
-  if (typeof entry !== "object" || entry === null || "event" in entry) {
-    return false;
-  }
-
-  return (
-    Array.isArray(entry) ||
-    Object.prototype.toString.call(entry) === "[object Arguments]"
-  );
-};
 
 const handleCommand = (command: unknown): void => {
   if (!isCommand(command)) {

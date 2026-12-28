@@ -139,3 +139,26 @@ it("preserves authorized actions when a previous tracker reports an existing gra
   expect(receiver.native).toEqual(granted);
   expect(receiver.posthog).toEqual(granted);
 });
+
+it("resolves preloaded consent commands before reading the following actions", async () => {
+  const { init } = await import("../index.js");
+  init(options);
+  layer.push(["consent", false], 1, ["consent", true], 2);
+  const receiver = await createReceiver();
+  receiver.attach();
+  expect(receiver.native).toEqual([]);
+  vi.resetModules();
+  await import("./scriptTag.js");
+  expect(receiver.native).toEqual([2]);
+  expect(receiver.posthog).toEqual([2]);
+});
+
+it("does not wait for another script when a previous tracker already owns commands", async () => {
+  Object.assign(window, { __dialogTracker: { watchingLayer: true } });
+  layer.push(["consent", true], 1);
+  const receiver = await createReceiver();
+  receiver.attach();
+  layer.push(2);
+  expect(receiver.native).toEqual([1, 2]);
+  expect(receiver.posthog).toEqual([1, 2]);
+});

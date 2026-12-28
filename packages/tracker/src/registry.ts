@@ -22,4 +22,7 @@ export type { LayerAllows } from "./browser/dialogLayer.js";
 
 /** Call allows once per eligible destination, after applying the event mapping. */
 export const createDialogLayerReader = (): ReturnType<typeof layerReader> =>
-  layerReader(getTrackerLayers);
+  layerReader(
+    getTrackerLayers,
+    () => getTrackerInstance().watchingLayer === true,
+  );
