@@ -1,0 +1,58 @@
+import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
+import type { PageOptions } from "@askdialog/tracker/registry";
+import { reserveClientPage, startTracking } from "./services/client";
+
+export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
+
+export interface CreateDialogOptions
+  extends Pick<
+    PageOptions,
+    "apiKey" | "platform" | "locale" | "countryCode" | "currency"
+  > {
+  /**
+   * Defaults to the pixel on Shopify and the SDK elsewhere. Specify exceptions
+   * on the first call. The first explicit owner wins across clients.
+   */
+  tracking?: {
+    /** SDK and GTM share one automatic view. Its source locks on first send. */
+    pageViews?: TrackingOwner;
+    /** Only the SDK owner forwards commerce calls made through this client. */
+    commerce?: TrackingOwner;
+    /** Set exceptions alongside the initial owner, e.g. { purchase: "gtm" }. */
+    commerceOverrides?: PageOptions["commerceOverrides"];
+  };
+}
+
+export interface DialogClient {
+  consent(granted: boolean, options?: ConsentOptions): void;
+  track(name: TrackedEventName, params?: Record<string, unknown>): void;
+}
+
+const reserve = (options?: CreateDialogOptions) => {
+  const { apiKey, platform, locale, countryCode, currency, tracking } =
+    options ?? { apiKey: "" };
+  const { pageViews: views, commerce, commerceOverrides } = tracking ?? {};
+  const enabled = views === "sdk" || views === "gtm";
+
+  return reserveClientPage({
+    apiKey,
+    platform,
+    locale,
+    countryCode,
+    currency,
+    pageViews: enabled || views === "shopify-pixel" ? enabled : undefined,
+    pageViewSource: enabled ? views : undefined,
+    commerceSource: commerce,
+    commerceOverrides,
+  });
+};
+
+/** Start the shared tracker without mounting UI. A refused client stays inert. */
+export const createDialog = (options: CreateDialogOptions): DialogClient => {
+  const page = reserve(options);
+  if (page === undefined) {
+    return { consent: () => undefined, track: () => undefined };
+  }
+
+  return startTracking(page);
+};

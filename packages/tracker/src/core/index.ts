@@ -18,5 +18,8 @@ export {
   type UnattributedStorefrontEvent,
   WINDOW_ID_STORAGE_KEY,
 } from "./envelope.js";
-export type { StorefrontEventName } from "./eventNames.js";
+export type {
+  StorefrontEventName,
+  TrackerDiagnosticProperties,
+} from "./eventNames.js";
 export { sendStorefrontEvent } from "./sender.js";

@@ -687,7 +687,9 @@ client.track('add_to_cart', {
 });
 ```
 
-`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. The deprecated `analyticsConsent: 'granted'` option also grants storefront consent at construction. Keep it if the assistant relies on it for its own consent. Pass `pageViews: false` to the constructor if another integration already sends page views.
+`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. For delayed decisions, pass the original observation time as `client.consent(granted, { observedAt })` in epoch milliseconds. The deprecated `analyticsConsent: 'granted'` option provides an initial default only. Keep it if the assistant relies on it for its own consent. Shopify storefronts exposing `window.Shopify` must also allow analytics through Customer Privacy. Pass `pageViews: false` to the constructor if another integration already sends page views.
+
+While consent is unknown, the native tracker and the legacy SDK callbacks for Search, cart and checkout each retain their first 50 eligible events in page memory. With a compatible tracker, callbacks require both consent and a ready widget. A refusal clears pending tracking callbacks and suppresses further tracking callbacks until a new grant. Assistant commands stay available. Detaching a widget after a grant only pauses callback delivery. An older tracker without consent notifications retains its original widget readiness behavior.
 
 Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. For purchases, map `orderValue` to `value` and `transactionId` to `transaction_id`. In both events, map `productId` to `items[].item_id` and `variantId` to `items[].item_variant`.
 
@@ -713,9 +715,9 @@ The search controller tracks its result views with it.
 
 #### Dialog events
 
-`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogDataLayer`. Nothing is checked in the browser.
+`@askdialog/dialog-sdk/events` declares Dialog's own storefront events once, and loads nothing else. Each event has its own file under `src/events/definitions/`: its name constant (`FLOW_STEP_VIEW`) and its properties type (`FlowStepViewProperties`). `trackDialogEvent(event, properties)` is the one call for every UI event and checks the properties at compile time: a missing property or a value outside its list does not compile. An unknown property does not compile in an object literal passed directly; a variable whose type is structurally compatible may carry extra keys, which are sent as they are. It pushes `{ ...properties, event }` onto `window.dialogDataLayer`. The browser skips the reserved diagnostic name and leaves UI event properties unchanged.
 
-The emitter passes `feature` and `component` on every event, plus the event's own properties. The SDK's `client.track()` also puts `dialog_*` events on this layer. The widget reads these event objects and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
+The emitter passes `feature` and `component` on every UI event, plus the event's own properties. The SDK's `client.track()` also puts `dialog_*` events on this layer. The widget reads these event objects and adds `locale`, `country_code` and, on a product page, `page_product_id`. It hands the enriched event to the storefront tracker (`@askdialog/tracker`), which sends it to the storefront collector with `source: 'sdk'`. Each value list is a constant with a type of the same name (`DialogEventFeature.GuidedFlow`, of type `DialogEventFeature`).
 
 ```ts
 import {
@@ -748,6 +750,9 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 | | `FLOW_STEP_COMPLETE` | same, plus `message_id` when a message answers the step |
 | Handoff | `HANDOFF_VIEW`¹, `HANDOFF_CLICK`, `HANDOFF_COMPLETE` | `handoff_type`, `provider`, `message_id` |
 | | `HANDOFF_FAIL` | same, plus `fail_reason` |
+| Tracker diagnostic | `CONSENT_QUEUE_FILL` | `dropped_count` |
+
+**Disabled by default.** The tracker reserves `dialog_consent_queue_fill` for one native report after grant when the pending queue reached 50 eligible events. Its occurrence time is the time of the 50th event. The count includes only subsequent drops from this queue and can be zero. The report carries the store origin and host without shopper identifiers or content. Refusal discards it. It bypasses `trackDialogEvent`, the UI layer and PostHog, so it cannot measure overflow in separate legacy queues.
 
 ¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
 
@@ -825,3 +830,48 @@ client.onAssistantEvent((event) => {
   }
 });
 ```
+
+### Dialog event bridge (internal rollout)
+
+The bridge stays off by default. A controlled loader can start it immediately
+after `createDialog(options)` initializes tracking, before any surface emits
+events. No UI is required. Only pass `"native-only"` on pages guaranteed to have
+no PostHog receiver. Otherwise authorized callbacks wait for it without a cap.
+
+```ts
+const client = createDialog(options);
+startDialogEventBridge(options.apiKey);
+```
+
+The first activation owns the page. A different key, an unsupported tracker or an
+existing legacy receiver keeps its original path. The widget checks
+`getDialogEventBridge(apiKey)` before installing its layer listener. If absent,
+keep the existing receiver. If present, skip that listener and use the bridge.
+
+```ts
+function connectReceiver(apiKey: string) {
+  const bridge = getDialogEventBridge(apiKey);
+  if (!bridge) return connectLegacyReceiver();
+
+  const detachContext = bridge.attachContext(readCurrentMarket);
+  // After the SDK CustomEvent listener and PostHog identity are both ready
+  const detachReceiver = bridge.attachPostHog((name, properties, occurrence) => {
+    const { catalogue_tracked, ...payload } = properties;
+    capture(name, payload, occurrence);
+  });
+  return () => {
+    detachReceiver();
+    detachContext();
+  };
+}
+```
+
+Use `occurrence` on both the callback and the SDK event's `detail` for the
+original epoch milliseconds (`time`), `url`, `locale`, `country_code` and
+`page_product_id`. Detach before removing the listener, reattach on grant and
+detach both on unmount. Refusal discards pending callbacks.
+
+Roll out the compatible receiver before enabling this in loaders. A late older
+widget still receives legacy inputs and skips native records already handled
+by the bridge. Older SDKs and widgets with independent buffers cannot reconstruct
+a shared order or enforce a combined pending limit across sources.

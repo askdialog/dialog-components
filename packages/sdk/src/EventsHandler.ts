@@ -1,35 +1,31 @@
 import {
+  BUFFERED_EVENT_TYPES,
+  canBufferTracking,
+  SdkTrackingQueue,
+} from "./services/sdkEvents";
+import {
   AssistantEvent,
   AssistantEventPayload,
   CommonPayload,
   DIALOG_ASSISTANT_EVENT,
   GenericAssistantEventPayload,
 } from "./types/assistantEvent";
-import { DIALOG_CUSTOM_EVENT, DialogEvent, DialogEvents } from "./types/events";
-
-interface BufferedEvent {
-  type: DialogEvent["type"];
-  payload?: DialogEvent["payload"];
-}
-
-// Tracking events can fire (e.g. add-to-cart on page load) before the host app
-// has mounted its listener. We buffer those until a consumer signals readiness,
-// then flush, so none are dispatched into the void.
-const BUFFERED_EVENT_TYPES: ReadonlySet<DialogEvent["type"]> = new Set([
-  DialogEvents.TRACK_ADD_TO_CART,
-  DialogEvents.TRACK_SUBMIT_CHECKOUT,
-  DialogEvents.TRACK_OPENED_SEARCH,
-  DialogEvents.TRACK_VIEW_SEARCH_RESULTS,
-  DialogEvents.TRACK_SELECT_SEARCH_RESULT,
-]);
+import { DIALOG_CUSTOM_EVENT, DialogEvent } from "./types/events";
 
 export class EventsHandler {
   private _locale: string;
   private _userId?: string;
-  private _consumerReady = false;
-  private _bufferedEvents: BufferedEvent[] = [];
+  private readonly _tracking = new SdkTrackingQueue((type, payload) =>
+    this._dispatchExternalEvent(type, payload),
+  );
 
-  constructor(locale: string, userId?: string) {
+  // Only the global client receives the widget's readiness signal. Other
+  // clients delegate their outbound queue to it. A refused client has no target.
+  constructor(
+    locale: string,
+    userId?: string,
+    private readonly _target?: Partial<EventsHandler> | null,
+  ) {
     this._locale = locale;
     this._userId = userId;
   }
@@ -42,29 +38,43 @@ export class EventsHandler {
     type: DialogEvent["type"],
     payload?: DialogEvent["payload"],
   ): void {
-    if (!this._consumerReady && BUFFERED_EVENT_TYPES.has(type)) {
-      this._bufferedEvents.push({ type, payload });
-
-      return;
+    const tracking = BUFFERED_EVENT_TYPES.has(type);
+    if (!this._canEmit(tracking)) return;
+    if (typeof this._target?.emitExternalEvent === "function") {
+      return this._target.emitExternalEvent(type, payload);
     }
-
+    if (tracking) {
+      return this._tracking.emit(this, type, payload);
+    }
     this._dispatchExternalEvent(type, payload);
   }
 
-  // Signalled by the host app once its tracking listener is attached. Flushing
-  // here (not on emit) guarantees buffered events reach an existing listener.
-  public notifyConsumerReady(): void {
-    this._consumerReady = true;
+  private _canEmit(tracking: boolean): boolean {
+    if (this._target === null) return false;
 
-    const buffered = this._bufferedEvents;
-    this._bufferedEvents = [];
-    buffered.forEach(({ type, payload }) =>
-      this._dispatchExternalEvent(type, payload),
+    return (
+      !tracking || this._target === undefined || canBufferTracking(this._target)
     );
   }
 
+  public notifyConsumerReady(): void {
+    if (this._target !== undefined) {
+      if (typeof this._target?.notifyConsumerReady === "function")
+        this._target.notifyConsumerReady();
+
+      return;
+    }
+    this._tracking.ready();
+  }
+
   public notifyConsumerGone(): void {
-    this._consumerReady = false;
+    if (this._target !== undefined) {
+      if (typeof this._target?.notifyConsumerGone === "function")
+        this._target.notifyConsumerGone();
+
+      return;
+    }
+    this._tracking.detach();
   }
 
   private _dispatchExternalEvent(
@@ -82,6 +92,7 @@ export class EventsHandler {
     type: AssistantEvent["type"],
     payload?: GenericAssistantEventPayload,
   ): void {
+    if (this._target === null) return;
     const event = new CustomEvent(DIALOG_ASSISTANT_EVENT, {
       detail: { type, payload },
     });
@@ -94,6 +105,13 @@ export class EventsHandler {
       event: AssistantEvent<CommonPayload & AssistantEventPayload>,
     ) => void,
   ): () => void {
+    if (this._target === null) return () => undefined;
+    // The global handler knows whether its user is a customer or anonymous.
+    if (typeof this._target?.onAssistantEvent === "function") {
+      return this._target.onAssistantEvent(({ type, payload }) =>
+        listener({ type, payload: { ...payload, locale: this._locale } }),
+      );
+    }
     const handler = (e: Event) => {
       const customEvent = e as CustomEvent<AssistantEvent>;
 

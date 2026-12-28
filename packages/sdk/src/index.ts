@@ -1,3 +1,4 @@
+export * from "./createDialog";
 export * from "./Dialog";
 export * from "./DialogSearchError";
 export * from "./events";
@@ -16,3 +17,10 @@ export { observeComponentView } from "./utils/observeComponentView";
 export * from "./utils/searchImpressions";
 export * from "./utils/searchPrice";
 export * from "./windowAudit";
+export { startDialogEventBridge, getDialogEventBridge } from "./events/bridge";
+export type {
+  DialogEventBridge,
+  DialogLayerReceiver,
+  DialogMarket,
+  DialogOccurrence,
+} from "./events/bridgeState";

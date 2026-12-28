@@ -2,6 +2,7 @@
 // (private package): Dialog's surfaces push their events onto `window.dialogDataLayer`,
 // as onto GA4's `dataLayer`, and the widget sends them on.
 // Not declared on Window: the Dialog tag declares it for its gtag-style commands.
+import { CONSENT_QUEUE_FILL } from "./definitions/consentQueueFill";
 import type {
   DialogEventName,
   DialogEventProperties,
@@ -16,7 +17,7 @@ export type LegacyDialogEventName =
   | typeof PRODUCT_QUESTION_VIEWED
   | typeof PRODUCT_QUESTION_CLICKED;
 
-const getDialogDataLayer = (): unknown[] => {
+export const getDialogDataLayer = (): unknown[] => {
   const existing: unknown = Reflect.get(window, DIALOG_DATA_LAYER_GLOBAL);
   if (Array.isArray(existing)) {
     return existing;
@@ -42,6 +43,7 @@ export const pushDialogEvent = (
   event: string,
   properties: object = {},
 ): void => {
+  if (event === CONSENT_QUEUE_FILL) return;
   getDialogDataLayer().push({ ...properties, event });
 };
 

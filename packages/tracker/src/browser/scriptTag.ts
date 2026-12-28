@@ -1,5 +1,6 @@
 import {
   consent,
+  type ConsentOptions,
   init,
   type InitOptions,
   type StorefrontSource,
@@ -28,7 +29,7 @@ const handleCommand = (command: unknown): void => {
       init(command[1] as InitOptions);
       break;
     case "consent":
-      consent(command[1] as boolean);
+      consent(command[1] as boolean, command[2] as ConsentOptions | undefined);
       break;
     case "event":
       track(
@@ -41,7 +42,11 @@ const handleCommand = (command: unknown): void => {
 
 const watchDialogDataLayer = (): void => {
   const instance = getTrackerInstance();
-  if (instance.watchingLayer === true) {
+  if (
+    instance.watchingLayer === true ||
+    instance.api === undefined ||
+    !Object.isExtensible(instance)
+  ) {
     return;
   }
   instance.watchingLayer = true;

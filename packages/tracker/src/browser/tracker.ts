@@ -4,17 +4,19 @@ import {
   type StorefrontVisitor,
   type UnattributedStorefrontEvent,
 } from "../core/envelope.js";
-import { sendStorefrontEvent } from "../core/sender.js";
+import { cancelDeliveries, sendStorefrontEvent } from "../core/sender.js";
+import { connectConsent, hasConsent } from "./consent.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
+import {
+  diagnosticEvent,
+  holdPending,
+  type Pending,
+  suppressedView,
+  takePending,
+} from "./pendingEvents.js";
+import { REPORT_QUEUE_FILL } from "./registry.js";
+import { resolveEventSource } from "./pageViews.js";
 import { currentPageViewId } from "./page.js";
-
-// Consent may never come: hold a page's worth, not a session's.
-const MAX_HELD_EVENTS = 50;
-
-interface HeldEvent {
-  event: UnattributedStorefrontEvent;
-  source: StorefrontSource;
-}
 
 interface Collector {
   url: string;
@@ -22,10 +24,8 @@ interface Collector {
 }
 
 let collector: Collector | undefined;
-let consent: "pending" | "granted" | "denied" = "pending";
 // Counts the denials, so a chain started before one stops.
 let denials = 0;
-const heldEvents: HeldEvent[] = [];
 
 // Events leave in order, and withdrawals delete cookies after any read in flight.
 let chain: Promise<unknown> = Promise.resolve();
@@ -39,12 +39,14 @@ const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
 
 const sendInOrder = async (
   { url, apiKey }: Collector,
-  events: HeldEvent[],
+  events: Pending["events"],
   denialsAtFlush: number,
 ): Promise<void> => {
   const granted = (): boolean =>
-    consent === "granted" && denials === denialsAtFlush;
+    hasConsent() === true && denials === denialsAtFlush;
   for (const { event, source } of events) {
+    // A second client can opt out while a default page view waits for consent.
+    if (suppressedView(event)) continue;
     // No stored cookie (refused, or unreadable), no event; the next ones go on.
     const identity = granted()
       ? await readDialogIdentity().catch(() => undefined)
@@ -52,10 +54,11 @@ const sendInOrder = async (
     if (!granted()) {
       return;
     }
-    if (identity !== undefined) {
+    if (identity !== undefined && !suppressedView(event)) {
+      const producer = resolveEventSource(event.type, source);
       void sendStorefrontEvent(
         url,
-        attributeStorefrontEvent(event, source, identity),
+        attributeStorefrontEvent(event, producer, identity),
         apiKey,
       );
     }
@@ -64,12 +67,23 @@ const sendInOrder = async (
 
 const flush = (): void => {
   const destination = collector;
-  if (destination === undefined || consent !== "granted") {
+  if (destination === undefined || hasConsent() !== true) {
     return;
   }
-  const events = heldEvents.splice(0);
+  const { events, fill } = takePending();
   const denialsAtFlush = denials;
   enqueue(() => sendInOrder(destination, events, denialsAtFlush));
+  if (REPORT_QUEUE_FILL && fill !== undefined) {
+    enqueue(async () => {
+      if (denials === denialsAtFlush && hasConsent() === true) {
+        void sendStorefrontEvent(
+          destination.url,
+          diagnosticEvent(fill),
+          destination.apiKey,
+        );
+      }
+    });
+  }
 };
 
 let startup: "pending" | "ready" | "failed" = "pending";
@@ -77,11 +91,11 @@ const listeners = new Set<() => void>();
 
 export const readiness = {
   current: (): "ready" | "pending" | "unavailable" => {
-    if (consent === "denied" || startup === "failed") {
+    if (hasConsent() === false || startup === "failed") {
       return "unavailable";
     }
 
-    return startup === "ready" && consent === "granted" ? "ready" : "pending";
+    return startup === "ready" && hasConsent() === true ? "ready" : "pending";
   },
   subscribe: (listener: () => void): (() => void) => {
     listeners.add(listener);
@@ -110,27 +124,27 @@ export const start = (
   }
   startup = "pending";
   collector = { url, apiKey };
+  connectConsent(apiKey, onDecision);
   flush();
   setupPageViews();
   startup = "ready";
   notify();
 };
 
-export const grantConsent = (): void => {
-  consent = "granted";
-  flush();
-  notify();
-};
-
-// A banner often reports its default denial before restoring the shopper's choice:
-// only a withdrawal after a grant deletes the identifiers.
-export const denyConsent = (): void => {
-  const withdrawn = consent === "granted";
-  consent = "denied";
-  denials += 1;
-  heldEvents.length = 0;
-  if (withdrawn) {
-    enqueue(forgetDialogIdentity);
+export const onDecision = (
+  granted: boolean,
+  withdrawal?: "local" | "remote",
+): void => {
+  if (granted) {
+    flush();
+  } else {
+    denials += 1;
+    takePending();
+    // A banner can initially deny while restoring a returning visitor's choice.
+    if (withdrawal !== undefined) {
+      cancelDeliveries();
+      enqueue(() => forgetDialogIdentity(withdrawal));
+    }
   }
   notify();
 };
@@ -150,7 +164,7 @@ export const subscribeVisitor = (listener: VisitorListener): (() => void) => {
 
 export const identifiers = async (): Promise<TrackerIdentifiers> => {
   const page_view_id = currentPageViewId();
-  if (collector === undefined || consent !== "granted") {
+  if (collector === undefined || hasConsent() !== true) {
     return { page_view_id };
   }
   const denialsAtRead = denials;
@@ -173,9 +187,5 @@ export const hold = (
   event: UnattributedStorefrontEvent,
   source: StorefrontSource,
 ): void => {
-  if (consent === "denied" || heldEvents.length >= MAX_HELD_EVENTS) {
-    return;
-  }
-  heldEvents.push({ event, source });
-  flush();
+  if (holdPending(event, source)) flush();
 };

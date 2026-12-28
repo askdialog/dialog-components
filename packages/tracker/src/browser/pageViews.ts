@@ -1,3 +1,17 @@
+import {
+  storefrontEventType,
+  type StorefrontSource,
+} from "../core/envelope.js";
+import { claimPageViewSource } from "./registry.js";
+
+export const resolveEventSource = (
+  type: string,
+  source: StorefrontSource,
+): StorefrontSource =>
+  type === storefrontEventType("page_view") && source === "sdk"
+    ? claimPageViewSource(source)
+    : source;
+
 export const watchPageViews = (
   record: (properties: Record<string, unknown>) => void,
 ): void => {
