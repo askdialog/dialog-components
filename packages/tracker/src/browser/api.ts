@@ -9,6 +9,7 @@ import {
   type StorefrontEventName,
   type TrackedEventName,
 } from "../core/eventNames.js";
+import { type ConsentOptions, decideConsent } from "./consent.js";
 import { currentContext, currentPage } from "./page.js";
 import {
   claimPageViewSource,
@@ -17,13 +18,7 @@ import {
 } from "./registry.js";
 import { warn } from "./warn.js";
 import { watchPageViews } from "./pageViews.js";
-import {
-  denyConsent,
-  failStart,
-  grantConsent,
-  hold,
-  start,
-} from "./tracker.js";
+import { failStart, hold, onDecision, start } from "./tracker.js";
 
 export { identifiers, type TrackerIdentifiers } from "./tracker.js";
 
@@ -106,13 +101,11 @@ export const init = (options: InitOptions): void => {
   }
 };
 
-export const consent = (granted: boolean): void => {
+export const consent = (granted: boolean, options?: ConsentOptions): void => {
   try {
     const value: unknown = granted;
-    if (value === true) {
-      grantConsent();
-    } else if (value === false) {
-      denyConsent();
+    if (typeof value === "boolean") {
+      decideConsent(value, onDecision, options);
     } else {
       warn(`consent takes true or false, not ${String(value)}.`);
     }

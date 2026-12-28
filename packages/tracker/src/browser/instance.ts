@@ -7,6 +7,7 @@ import {
   track as record,
   init as startTracker,
 } from "./api.js";
+import { subscribeConsent } from "./consent.js";
 import { warn } from "./warn.js";
 import { failStart, readiness, subscribeVisitor } from "./tracker.js";
 
@@ -16,12 +17,14 @@ const localInstance = {
   failStart,
   readiness,
   subscribeVisitor,
+  subscribeConsent,
 };
 
 interface TrackerInstance {
   api?: Partial<typeof localInstance.api>;
   failStart?: typeof failStart;
   readiness?: typeof readiness;
+  subscribeConsent?: typeof subscribeConsent;
   subscribeVisitor?: typeof subscribeVisitor;
   watchingLayer?: true;
 }

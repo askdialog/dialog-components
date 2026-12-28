@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import type { TrackedEventName } from "@askdialog/tracker";
+import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { DialogClient } from "./createDialog";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -121,7 +121,7 @@ export class Dialog {
         "analyticsConsent",
         "Use consent() for storefront tracking. Keep analyticsConsent: 'granted' if the widget relies on it for consent.",
       );
-      this.consent(true);
+      this._client.consent(true, { source: "declared" });
     }
     if (context.needsMount) this._loadAssistant();
 
@@ -379,8 +379,8 @@ export class Dialog {
     return callbacks as DialogCallbacks & Required<Pick<DialogCallbacks, K>>;
   }
 
-  public consent(granted: boolean): void {
-    this._client?.consent(granted);
+  public consent(granted: boolean, options?: ConsentOptions): void {
+    this._client?.consent(granted, options);
   }
 
   public track(name: TrackedEventName, params?: Record<string, unknown>): void {

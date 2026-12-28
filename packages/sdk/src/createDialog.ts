@@ -1,4 +1,4 @@
-import type { TrackedEventName } from "@askdialog/tracker";
+import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { reserveClientPage, startTracking } from "./services/client";
 
@@ -24,7 +24,7 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
-  consent(granted: boolean): void;
+  consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
 

@@ -62,6 +62,21 @@ The script replays queued commands in order and handles new pushes as they arriv
 
 See the [tracking overview](https://docs.askdialog.com/tracking/) for integration guidance.
 
+## Consent adapters
+
+Keep using `consent(true)` or `consent(false)` for a live shopper decision. The tracker treats an untimed call as a new decision. An adapter that finishes asynchronously should pass the original observation time so a delayed grant cannot override a more recent refusal.
+
+```ts
+const observedAt = Date.now();
+const granted = await readConsent();
+consent(granted, { source: "cmp", observedAt });
+```
+
+- The SDK and script accept the same options. For example, `dialogTrack("consent", true, { source: "gtm", observedAt })`.
+- On a storefront exposing `window.Shopify`, a grant requires `Shopify.customerPrivacy.analyticsProcessingAllowed()` to return true. Relay the decision again once the API is ready. A headless `platform: "shopify"` client without the global can relay the actual Shopify decision via `consent(granted)` or `{ source: "shopify" }`.
+- `declared` and `persisted` are initial defaults only. They cannot restore a revoked grant. Live decisions propagate to open same-origin tabs with the same API key when BroadcastChannel is available. The channel carries no visitor or event data. Platform adapters remain responsible for initial and restored decisions.
+- `onConsentChange(listener)` immediately reports a known decision, then each change, and returns an unsubscribe function. It returns `undefined` when an older tracker owns the page without this capability. In that case keep using the existing adapter. Older trackers can ignore the second argument to `consent`.
+
 ## Other exports
 
 - `identifiers()` returns the current `page_view_id` and, after initialization and consent, the available visitor, session and tab IDs.
