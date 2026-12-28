@@ -1,6 +1,5 @@
 import {
   attributeStorefrontEvent,
-  storefrontEventType,
   type StorefrontSource,
   type StorefrontVisitor,
   type UnattributedStorefrontEvent,
@@ -8,14 +7,16 @@ import {
 import { cancelDeliveries, sendStorefrontEvent } from "../core/sender.js";
 import { connectConsent, hasConsent } from "./consent.js";
 import { forgetDialogIdentity, readDialogIdentity } from "./identity.js";
-import { MAX_PENDING_EVENTS, pageViewsDisabled } from "./registry.js";
+import {
+  diagnosticEvent,
+  holdPending,
+  type Pending,
+  suppressedView,
+  takePending,
+} from "./pendingEvents.js";
+import { REPORT_QUEUE_FILL } from "./registry.js";
 import { resolveEventSource } from "./pageViews.js";
 import { currentPageViewId } from "./page.js";
-
-interface HeldEvent {
-  event: UnattributedStorefrontEvent;
-  source: StorefrontSource;
-}
 
 interface Collector {
   url: string;
@@ -25,7 +26,6 @@ interface Collector {
 let collector: Collector | undefined;
 // Counts the denials, so a chain started before one stops.
 let denials = 0;
-const heldEvents: HeldEvent[] = [];
 
 // Events leave in order, and withdrawals delete cookies after any read in flight.
 let chain: Promise<unknown> = Promise.resolve();
@@ -37,12 +37,9 @@ const enqueue = <T>(step: () => Promise<T>): Promise<T | undefined> => {
   return result;
 };
 
-const suppressedView = (event: UnattributedStorefrontEvent): boolean =>
-  event.type === storefrontEventType("page_view") && pageViewsDisabled();
-
 const sendInOrder = async (
   { url, apiKey }: Collector,
-  events: HeldEvent[],
+  events: Pending["events"],
   denialsAtFlush: number,
 ): Promise<void> => {
   const granted = (): boolean =>
@@ -73,9 +70,20 @@ const flush = (): void => {
   if (destination === undefined || hasConsent() !== true) {
     return;
   }
-  const events = heldEvents.splice(0);
+  const { events, fill } = takePending();
   const denialsAtFlush = denials;
   enqueue(() => sendInOrder(destination, events, denialsAtFlush));
+  if (REPORT_QUEUE_FILL && fill !== undefined) {
+    enqueue(async () => {
+      if (denials === denialsAtFlush && hasConsent() === true) {
+        void sendStorefrontEvent(
+          destination.url,
+          diagnosticEvent(fill),
+          destination.apiKey,
+        );
+      }
+    });
+  }
 };
 
 let startup: "pending" | "ready" | "failed" = "pending";
@@ -131,7 +139,7 @@ export const onDecision = (
     flush();
   } else {
     denials += 1;
-    heldEvents.length = 0;
+    takePending();
     // A banner can initially deny while restoring a returning visitor's choice.
     if (withdrawal !== undefined) {
       cancelDeliveries();
@@ -179,17 +187,5 @@ export const hold = (
   event: UnattributedStorefrontEvent,
   source: StorefrontSource,
 ): void => {
-  if (hasConsent() === false || suppressedView(event)) {
-    return;
-  }
-  if (heldEvents.length >= MAX_PENDING_EVENTS) {
-    if (!pageViewsDisabled()) return;
-    const suppressed = heldEvents.findIndex((item) =>
-      suppressedView(item.event),
-    );
-    if (suppressed === -1) return;
-    heldEvents.splice(suppressed, 1);
-  }
-  heldEvents.push({ event, source });
-  flush();
+  if (holdPending(event, source)) flush();
 };

@@ -7,6 +7,8 @@ import {
 import { warn } from "./warn.js";
 
 export const MAX_PENDING_EVENTS = 50;
+// Enable only after the collector and analytics readers are deployed.
+export const REPORT_QUEUE_FILL: boolean = false;
 
 const registryKey = Symbol.for("@askdialog/page/v1");
 

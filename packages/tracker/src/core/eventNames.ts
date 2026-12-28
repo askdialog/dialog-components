@@ -1,3 +1,8 @@
+export const CONSENT_QUEUE_FILL = "dialog_consent_queue_fill";
+export type TrackerDiagnosticProperties = {
+  [CONSENT_QUEUE_FILL]: { dropped_count: number };
+};
+
 const DIALOG_EVENT_PREFIX = "dialog_";
 
 // The GA4 commerce events `track` accepts.
