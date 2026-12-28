@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
+import { createDialog } from "../createDialog";
+import { Dialog } from "../Dialog";
+import { getDialogEventBridge, startDialogEventBridge } from "../events/bridge";
+import { bridgeKey } from "../events/bridgeState";
+import { DIALOG_CUSTOM_EVENT } from "../types/events";
+
+const options = { apiKey: "shop", locale: "fr-FR", currency: "EUR" };
+const layer: unknown[] = [];
+const track = vi.fn();
+const received: string[] = [];
+const capture = (event: Event) => {
+  received.push((event as CustomEvent).detail.payload.productId);
+};
+let consent: (granted: boolean) => void;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("dialogDataLayer", layer);
+  vi.stubGlobal("__dialogTracker", {
+    supportsPageRegistry: true,
+    supportsDialogBridge: true,
+    api: { init: vi.fn(), track },
+    subscribeConsent(listener: typeof consent) {
+      consent = listener;
+
+      return () => {};
+    },
+  });
+  window.addEventListener(DIALOG_CUSTOM_EVENT, capture);
+  createDialog(options);
+});
+
+afterEach(() => {
+  window.removeEventListener(DIALOG_CUSTOM_EVENT, capture);
+  delete window.dialog;
+  Reflect.deleteProperty(window, bridgeKey);
+  Reflect.deleteProperty(window, Symbol.for("@askdialog/page/v1"));
+  Reflect.deleteProperty(layer, "push");
+  received.length = layer.length = 0;
+  track.mockClear();
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const interaction = {
+  event: "dialog_product_question_clicked",
+  product_question_id: "one",
+  position: 1,
+};
+const receive = (_name: string, properties: Record<string, unknown>) => {
+  received.push(String(properties.product_question_id));
+};
+
+it("stays dormant until a matching page starts it and delivers repeated occurrences without UI", () => {
+  layer.push(interaction);
+  expect(startDialogEventBridge("other")).toBeUndefined();
+  expect(getDialogEventBridge("shop")).toBeUndefined();
+  expect(track).not.toHaveBeenCalled();
+  const owner = startDialogEventBridge("shop", "native-only");
+  expect(owner).toBeDefined();
+  expect(startDialogEventBridge("shop")).toBe(owner);
+  expect(getDialogEventBridge("other")).toBeUndefined();
+  layer.push(
+    interaction,
+    { event: "dialog_message_submit" },
+    { event: "dialog_message_submit", message_id: "m" },
+  );
+  expect(track.mock.calls.map(([event]) => event)).toEqual([
+    "dialog_product_question_click",
+    "dialog_product_question_click",
+    "dialog_message_submit",
+  ]);
+  expect(track.mock.calls[2][1].message_id).toBe("m");
+  expect(interaction).not.toHaveProperty("catalogue_tracked");
+  expect(document.body.children).toHaveLength(0);
+});
+
+it("leaves an existing widget in charge", () => {
+  vi.stubGlobal("DialogTracking", {});
+  expect(startDialogEventBridge("shop")).toBeUndefined();
+  layer.push(interaction);
+  expect(track).not.toHaveBeenCalled();
+});
+
+it("retains the first 50 pending callbacks across both sources and drains new actions last", () => {
+  const owner = startDialogEventBridge("shop");
+  assert.isDefined(owner);
+  const client = new Dialog(options);
+  const emit = (i: number) =>
+    client.registerAddToCartEvent({ productId: "sdk" + i, quantity: 1 });
+  for (let i = 0; i < 30; i++) {
+    emit(i);
+    layer.push({ ...interaction, product_question_id: "layer" + i });
+  }
+  owner.attachPostHog((name, properties) => {
+    receive(name, properties);
+    if (received.length === 2) emit(99);
+  });
+  client.eventsHandler.notifyConsumerReady();
+  expect(received).toEqual([]);
+  consent(true);
+  expect(received).toEqual([
+    ...Array.from({ length: 25 }, (_, i) => ["sdk" + i, "layer" + i]).flat(),
+    "sdk99",
+  ]);
+});
+
+it("purges both streams on denial and preserves authorized actions beyond the pending limit", () => {
+  const owner = startDialogEventBridge("shop");
+  assert.isDefined(owner);
+  const client = new Dialog(options);
+  client.registerAddToCartEvent({ productId: "before", quantity: 1 });
+  layer.push(interaction);
+  consent(false);
+  layer.push(interaction);
+  consent(true);
+  for (let i = 0; i < 51; i++)
+    layer.push({ ...interaction, product_question_id: String(i) });
+  const detach = owner.attachPostHog(receive);
+  detach();
+  owner.attachPostHog(receive);
+  expect(received).toEqual(Array.from({ length: 51 }, (_, i) => String(i)));
+});

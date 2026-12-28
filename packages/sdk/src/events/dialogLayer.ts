@@ -16,7 +16,7 @@ export type LegacyDialogEventName =
   | typeof PRODUCT_QUESTION_VIEWED
   | typeof PRODUCT_QUESTION_CLICKED;
 
-const getDialogDataLayer = (): unknown[] => {
+export const getDialogDataLayer = (): unknown[] => {
   const existing: unknown = Reflect.get(window, DIALOG_DATA_LAYER_GLOBAL);
   if (Array.isArray(existing)) {
     return existing;
