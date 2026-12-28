@@ -91,7 +91,7 @@ const fillCommerce = (reservation: PageOptions, options: PageOptions): void => {
   }
 };
 
-const currentPageOptions = (): Readonly<PageOptions> | undefined => {
+export const currentPageOptions = (): Readonly<PageOptions> | undefined => {
   if (typeof window === "undefined") return undefined;
   const page: DialogPage = window;
 

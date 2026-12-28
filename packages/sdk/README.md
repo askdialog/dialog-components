@@ -687,7 +687,7 @@ client.track('add_to_cart', {
 });
 ```
 
-`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. The deprecated `analyticsConsent: 'granted'` option also grants storefront consent at construction. Keep it if the assistant relies on it for its own consent. Pass `pageViews: false` to the constructor if another integration already sends page views.
+`new Dialog(...)` starts the storefront tracker. Use `client.consent()` to update the consent shared with the npm and script APIs. For delayed decisions, pass the original observation time as `client.consent(granted, { observedAt })` in epoch milliseconds. The deprecated `analyticsConsent: 'granted'` option provides an initial default only. Keep it if the assistant relies on it for its own consent. Shopify storefronts exposing `window.Shopify` must also allow analytics through Customer Privacy. Pass `pageViews: false` to the constructor if another integration already sends page views.
 
 Replace `registerAddToCartEvent()` with `track('add_to_cart', params)` and `registerSubmitCheckoutEvent()` with `track('purchase', params)` once per completed order. For purchases, map `orderValue` to `value` and `transactionId` to `transaction_id`. In both events, map `productId` to `items[].item_id` and `variantId` to `items[].item_variant`.
 

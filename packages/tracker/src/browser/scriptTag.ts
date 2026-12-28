@@ -1,5 +1,6 @@
 import {
   consent,
+  type ConsentOptions,
   init,
   type InitOptions,
   type StorefrontSource,
@@ -28,7 +29,7 @@ const handleCommand = (command: unknown): void => {
       init(command[1] as InitOptions);
       break;
     case "consent":
-      consent(command[1] as boolean);
+      consent(command[1] as boolean, command[2] as ConsentOptions | undefined);
       break;
     case "event":
       track(

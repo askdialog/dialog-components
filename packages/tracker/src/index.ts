@@ -1,6 +1,13 @@
 import { getTrackerInstance } from "./browser/instance.js";
 import { currentPageViewId } from "./browser/page.js";
 
+export type { ConsentOptions } from "./browser/consent.js";
+
+export const onConsentChange = (
+  listener: (granted: boolean) => void,
+): (() => void) | undefined =>
+  getTrackerInstance().subscribeConsent?.(listener);
+
 export { init, track } from "./browser/instance.js";
 
 type BrowserApi = typeof import("./browser/api.js");

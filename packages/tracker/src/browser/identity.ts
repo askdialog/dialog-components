@@ -28,7 +28,11 @@ export const readDialogIdentity = async (): Promise<
   };
 };
 
-export const forgetDialogIdentity = async (): Promise<void> => {
+export const forgetDialogIdentity = async (
+  withdrawal: "local" | "remote",
+): Promise<void> => {
   forgetWindowId();
-  await deleteDialogVisitor(documentCookieJar, window.location);
+  // The sender clears shared cookies. A delayed tab could erase a new grant.
+  if (withdrawal === "local")
+    await deleteDialogVisitor(documentCookieJar, window.location);
 };
