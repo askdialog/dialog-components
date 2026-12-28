@@ -1,5 +1,9 @@
 import { consent, init } from "@askdialog/tracker";
-import { type PageOptions, reservePage } from "@askdialog/tracker/registry";
+import {
+  allowsEvent,
+  type PageOptions,
+  reservePage,
+} from "@askdialog/tracker/registry";
 import { config } from "../config";
 import type { DialogClient } from "../createDialog";
 import { trackSdkEvent } from "../events/trackSdkEvent";
@@ -65,5 +69,12 @@ export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
     source: page.pageViewSource,
   });
 
-  return { consent, track: trackSdkEvent };
+  if (!hasLegacyTracker()) return { consent, track: trackSdkEvent };
+
+  return {
+    consent,
+    track(name, params) {
+      if (allowsEvent(name, "sdk", page)) trackSdkEvent(name, params);
+    },
+  };
 };

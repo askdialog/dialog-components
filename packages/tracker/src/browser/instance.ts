@@ -1,6 +1,7 @@
 import { allowsEvent, hasPageKey, resolvePageOptions } from "./registry.js";
 import {
   consent,
+  eventSource,
   identifiers,
   type InitOptions,
   track as record,
@@ -85,12 +86,13 @@ export function init(options: InitOptions): void {
 // Both old scripts calling the global API and new clients delegating to an
 // older tracker must check the owner before the event enters the consent queue.
 export function track(...args: Parameters<typeof record>): void {
-  const [name, , source] = args;
+  const [name, params, rawSource] = args;
+  const source = eventSource(rawSource);
   if (!allowsEvent(name, source)) return;
   const instance = getTrackerInstance();
   if (instance === localInstance) {
-    record(...args);
+    record(name, params, source);
   } else {
-    instance.api?.track?.(...args);
+    instance.api?.track?.(name, params, source);
   }
 }

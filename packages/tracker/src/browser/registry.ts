@@ -91,18 +91,22 @@ const fillCommerce = (reservation: PageOptions, options: PageOptions): void => {
   }
 };
 
+const currentPageOptions = (): Readonly<PageOptions> | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const page: DialogPage = window;
+
+  return page[registryKey];
+};
+
 export const allowsEvent = (
   name: unknown,
-  source: StorefrontSource = "sdk",
+  source: StorefrontSource,
+  page = currentPageOptions(),
 ): boolean => {
-  if (!isCommerceEventName(name) || typeof window === "undefined") return true;
-  const page: DialogPage = window;
-  const reservation = page[registryKey];
-  if (reservation === undefined) return true;
-  const owner =
-    reservation.commerceOverrides?.[name] ?? reservation.commerceSource;
+  if (!isCommerceEventName(name) || page === undefined) return true;
+  const owner = page.commerceOverrides?.[name] ?? page.commerceSource;
 
-  return owner === undefined || owner === source;
+  return owner === undefined ? page.platform !== "shopify" : owner === source;
 };
 
 const fillPageViews = (

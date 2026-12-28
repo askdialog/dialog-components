@@ -55,6 +55,9 @@ const snapshot = (params: unknown): Record<string, unknown> =>
 const isSource = (value: unknown): value is StorefrontSource =>
   (STOREFRONT_SOURCES as readonly unknown[]).includes(value);
 
+export const eventSource = (value: unknown): StorefrontSource =>
+  isSource(value) ? value : DEFAULT_SOURCE;
+
 const readPageViewSource = (value: unknown): StorefrontSource | undefined => {
   if (isSource(value)) {
     return value;
@@ -133,7 +136,7 @@ export const track = (
 
       return;
     }
-    record(value, snapshot(params), isSource(source) ? source : DEFAULT_SOURCE);
+    record(value, snapshot(params), source);
   } catch {
     // Never throws on the host page.
   }

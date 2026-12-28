@@ -120,7 +120,7 @@ it("filters both queued and live script commands before handing them to the shar
     dialogDataLayer: layer,
   });
   await import("./scriptTag.js");
-  layer.push(["event", "add_to_cart"], ["event", "purchase"]);
+  layer.push(["event", "add_to_cart"], ["event", "purchase", {}, "invalid"]);
   layer.push(["event", "add_to_cart", {}, "gtm"]);
   expect(events).toEqual(["add_to_cart", "purchase", "add_to_cart"]);
 });
