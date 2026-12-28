@@ -175,23 +175,23 @@ it.each([
   { elapsed: 0, sent: 0, status: 202 },
   { elapsed: 1000, sent: 1, status: 503 },
 ])(
-  "known gap: a new request starts after withdrawal at $elapsed ms",
+  "withdrawal at $elapsed ms cancels pending deliveries even across regrant and page hide",
   async ({ elapsed, sent, status }) => {
-    const { init, consent, track, identifiers } = await import("../index.js");
+    const { init, consent, track } = await import("../index.js");
     init(config);
     consent(true);
     statuses.push(status);
     track("view_item");
-    const original = await identifiers();
     await vi.advanceTimersByTimeAsync(elapsed);
+    expect(document.cookie).toContain("_dialog_visitor_id=");
     expect(requests).toHaveLength(sent);
+
     consent(false);
     await vi.advanceTimersByTimeAsync(0);
     expect(document.cookie).toBe("");
-    expect(requests).toHaveLength(sent);
+    consent(true);
+    window.dispatchEvent(new Event("pagehide"));
     await vi.runAllTimersAsync();
-    expect(requests).toHaveLength(sent + 1);
-    expect(requests[sent]).toMatchObject([{ data: { context: original } }]);
-    expect(requests[sent]).toEqual(requests[0]);
+    expect(requests).toHaveLength(sent);
   },
 );

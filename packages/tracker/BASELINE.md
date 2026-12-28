@@ -2,7 +2,7 @@
 
 Run `pnpm --filter @askdialog/tracker test --reporter=verbose` from the repository root after a frozen install. To vary test order reproducibly, add `--sequence.shuffle --sequence.seed=5922`.
 
-The [delivery cases](src/browser/tracker.spec.ts) exercise the public API from revision `b6e10c5` (same tracker source as 0.5.0). The browser fixture uses synthetic actions, a controlled clock, jsdom cookies and intercepted requests. Counts describe dispatch attempts, not collector receipts. Automatic page views are disabled except for the two-bundle case.
+The [delivery cases](src/browser/tracker.spec.ts) compare the public API with revision `b6e10c5` (same tracker source as 0.5.0). The browser fixture uses synthetic actions, a controlled clock, jsdom cookies and intercepted requests. Counts describe dispatch attempts, not collector receipts. Automatic page views are disabled except for the two-bundle case.
 
 | Scenario | Observed result |
 | --- | --- |
@@ -14,15 +14,18 @@ The [delivery cases](src/browser/tracker.spec.ts) exercise the public API from r
 
 The [widget's legacy PostHog buffer](https://github.com/askdialog/dialog-ecom/blob/c2d4a843b6477f5b820701e2381ebbb8bf862e57/frontend/widget/src/tracking/dialogLayer/DialogLayerReceiver.ts#L85-L90) keeps the last 50 slots, including catalogue placeholders. Its contents can differ from the first 50 actions retained by the storefront tracker.
 
-## Known withdrawal gap
+## Withdrawal before and after DEC-5964
 
-Once an authorized action reaches the sender, deleting the cookies does not cancel the serialized batch. Each row uses one action. No request is in flight at withdrawal.
+Each row uses one action and counts only requests that start after withdrawal. The original sender retained queued actions even after identity cookies were cleared.
 
-| Withdrawal point | Requests already completed | New requests after cookie deletion |
+| Withdrawal point | Baseline | With DEC-5964 |
 | --- | ---: | ---: |
-| Before the idle flush | 0 | 1 initial send |
-| After a completed 503, before retry | 1 | 1 retry |
+| Before the idle flush | 1 initial send | 0 |
+| After a completed 503, before retry | 1 retry | 0 |
+| While a 429, 503 or network error is in flight | 1 retry | 0 |
 
-Both new requests carry the previous identity. These are baseline observations. When implementing cancellation in [milestone 3](https://linear.app/dialog/project/unify-the-storefront-sdk-and-integrations-b8e037d28c6f/overview#milestone-0faf16a3-d668-491a-a6f1-09b7602e609f), change the two known-gap expectations to zero new dispatches.
+A request already dispatched can finish. [Sender checks](src/core/sender.spec.ts) verify that a late failure cannot restart delivery. With uninterrupted consent, a failing batch still gets up to three retries with the original ID and timestamp.
+
+The first tracker owns delivery. In Chromium, loading the fixed `tracker.js` before constructing an npm SDK client (3.20.1, 3.21.0, 3.22.0 or 3.23.0) prevented stale sends. Constructing that client first kept its original tracker (0.4.0 or 0.5.0) and the original withdrawal gap. A later script cannot cancel an older tracker's private timers.
 
 Related coverage includes [visitor readiness, cancellation and legacy trackers](src/browser/waitForVisitorId.spec.ts) and [visitor changes across bundles](src/browser/onVisitorChange.spec.ts).
