@@ -23,10 +23,25 @@ const BUFFERED_EVENT_TYPES: ReadonlySet<DialogEvent["type"]> = new Set([
   DialogEvents.TRACK_SELECT_SEARCH_RESULT,
 ]);
 
+// Older SDKs can emit assistant commands without knowing how to pause tracking.
+const supportsBufferedEvents = (handler?: Partial<EventsHandler>): boolean =>
+  typeof handler?.emitExternalEvent === "function" &&
+  typeof handler.notifyConsumerReady === "function" &&
+  typeof handler.notifyConsumerGone === "function";
+
+// A late SDK asks the widget to recheck its listener and consent.
+// Only the widget can signal that the shared queue may drain.
+export const announceSdkEvents = (): void => {
+  if (supportsBufferedEvents(window.dialog?.instance?.eventsHandler)) {
+    window.dispatchEvent(new Event("dialog:sdk-events-ready"));
+  }
+};
+
 export class EventsHandler {
   private _locale: string;
   private _userId?: string;
   private _consumerReady = false;
+  private _draining = false;
   private _bufferedEvents: BufferedEvent[] = [];
 
   // Only the global client receives the widget's readiness signal. Other
@@ -48,11 +63,12 @@ export class EventsHandler {
     type: DialogEvent["type"],
     payload?: DialogEvent["payload"],
   ): void {
-    if (this._target === null) return;
+    const tracking = BUFFERED_EVENT_TYPES.has(type);
+    if (!this._canEmit(tracking)) return;
     if (typeof this._target?.emitExternalEvent === "function") {
       return this._target.emitExternalEvent(type, payload);
     }
-    if (!this._consumerReady && BUFFERED_EVENT_TYPES.has(type)) {
+    if (tracking && (!this._consumerReady || this._draining)) {
       this._bufferedEvents.push({ type, payload });
 
       return;
@@ -61,23 +77,54 @@ export class EventsHandler {
     this._dispatchExternalEvent(type, payload);
   }
 
+  private _canEmit(tracking: boolean): boolean {
+    if (this._target === null) return false;
+
+    return (
+      !tracking ||
+      this._target === undefined ||
+      supportsBufferedEvents(this._target)
+    );
+  }
+
   // Signalled by the host app once its tracking listener is attached. Flushing
   // here (not on emit) guarantees buffered events reach an existing listener.
   public notifyConsumerReady(): void {
     if (this._target !== undefined) {
-      return this._target?.notifyConsumerReady?.();
+      if (typeof this._target?.notifyConsumerReady === "function")
+        this._target.notifyConsumerReady();
+
+      return;
     }
     this._consumerReady = true;
+    this._drain();
+  }
 
-    const buffered = this._bufferedEvents;
-    this._bufferedEvents = [];
-    buffered.forEach(({ type, payload }) =>
-      this._dispatchExternalEvent(type, payload),
-    );
+  private _drain(): void {
+    if (this._draining || this._bufferedEvents.length === 0) return;
+
+    // Dispatch is synchronous. A listener can append events or detach mid-flush.
+    this._draining = true;
+    let sent = 0;
+    try {
+      for (const { type, payload } of this._bufferedEvents) {
+        if (!this._consumerReady) break;
+        sent++;
+        this._dispatchExternalEvent(type, payload);
+      }
+    } finally {
+      this._bufferedEvents.splice(0, sent);
+      this._draining = false;
+    }
   }
 
   public notifyConsumerGone(): void {
-    if (this._target !== undefined) return this._target?.notifyConsumerGone?.();
+    if (this._target !== undefined) {
+      if (typeof this._target?.notifyConsumerGone === "function")
+        this._target.notifyConsumerGone();
+
+      return;
+    }
     this._consumerReady = false;
   }
 
