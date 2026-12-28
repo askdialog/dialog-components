@@ -1,5 +1,6 @@
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
+import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
@@ -54,5 +55,8 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     return { consent: () => undefined, track: () => undefined };
   }
 
-  return startTracking(page);
+  const client = startTracking(page);
+  startDialogEventBridge(page.apiKey);
+
+  return client;
 };

@@ -29,7 +29,6 @@ beforeEach(() => {
     },
   });
   window.addEventListener(DIALOG_CUSTOM_EVENT, capture);
-  createDialog(options);
 });
 
 afterEach(() => {
@@ -54,12 +53,14 @@ const receive = (_name: string, properties: Record<string, unknown>) => {
   received.push(String(properties.product_question_id));
 };
 
-it("stays dormant until a matching page starts it and delivers repeated occurrences without UI", () => {
+it("delivers queued and repeated interactions once across lightweight clients without UI", () => {
   layer.push(interaction);
   expect(startDialogEventBridge("other")).toBeUndefined();
   expect(getDialogEventBridge("shop")).toBeUndefined();
   expect(track).not.toHaveBeenCalled();
-  const owner = startDialogEventBridge("shop", "native-only");
+  createDialog(options);
+  const owner = getDialogEventBridge("shop");
+  createDialog(options);
   expect(owner).toBeDefined();
   expect(startDialogEventBridge("shop")).toBe(owner);
   expect(getDialogEventBridge("other")).toBeUndefined();
@@ -80,15 +81,16 @@ it("stays dormant until a matching page starts it and delivers repeated occurren
 
 it("leaves an existing widget in charge", () => {
   vi.stubGlobal("DialogTracking", {});
-  expect(startDialogEventBridge("shop")).toBeUndefined();
+  createDialog(options);
+  expect(getDialogEventBridge("shop")).toBeUndefined();
   layer.push(interaction);
   expect(track).not.toHaveBeenCalled();
 });
 
 it("retains the first 50 pending callbacks across both sources and drains new actions last", () => {
-  const owner = startDialogEventBridge("shop");
-  assert.isDefined(owner);
   const client = new Dialog(options);
+  const owner = getDialogEventBridge("shop");
+  assert.isDefined(owner);
   const emit = (i: number) =>
     client.registerAddToCartEvent({ productId: "sdk" + i, quantity: 1 });
   for (let i = 0; i < 30; i++) {
@@ -109,9 +111,9 @@ it("retains the first 50 pending callbacks across both sources and drains new ac
 });
 
 it("purges both streams on denial and preserves authorized actions beyond the pending limit", () => {
-  const owner = startDialogEventBridge("shop");
-  assert.isDefined(owner);
   const client = new Dialog(options);
+  const owner = getDialogEventBridge("shop");
+  assert.isDefined(owner);
   client.registerAddToCartEvent({ productId: "before", quantity: 1 });
   layer.push(interaction);
   consent(false);
@@ -123,4 +125,15 @@ it("purges both streams on denial and preserves authorized actions beyond the pe
   detach();
   owner.attachPostHog(receive);
   expect(received).toEqual(Array.from({ length: 51 }, (_, i) => String(i)));
+});
+
+it("attributes queued actions to the initial product and live actions to the current product", () => {
+  layer.push(interaction);
+  const client = new Dialog({ ...options, product: { id: "initial" } });
+  client.setCurrentProduct("next");
+  layer.push(interaction);
+  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual([
+    "initial",
+    "next",
+  ]);
 });
