@@ -46,7 +46,7 @@ export const hasPageKey = (options: unknown): options is PageOptions =>
   "apiKey" in options &&
   isText(options.apiKey);
 
-const isViewSource = (value: unknown): value is ViewSource =>
+export const isViewSource = (value: unknown): value is ViewSource =>
   value === "sdk" || value === "gtm";
 
 const fillTracking = (reservation: PageOptions, options: PageOptions): void => {

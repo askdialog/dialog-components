@@ -1,4 +1,5 @@
 import { config } from "../config";
+import type { Dialog } from "../Dialog";
 import { EventsHandler } from "../EventsHandler";
 import { ASSISTANT_ROOT_ID, getAssistantRoot } from "./assistantRoot";
 import { resolveUserId } from "./resolveUserId";
@@ -17,10 +18,10 @@ interface AssistantContext {
 }
 
 const resolveEventsHandler = (
+  owner: Dialog | undefined,
   locale: string,
   customer?: string,
 ): EventsHandler => {
-  const owner = window.dialog?.instance;
   const existing = owner?.eventsHandler;
   if (existing !== undefined)
     return new EventsHandler(locale, customer, existing);
@@ -53,6 +54,7 @@ export const assistantContext = (
   return {
     userId,
     eventsHandler: resolveEventsHandler(
+      first,
       locale,
       customer === userId ? customer : undefined,
     ),
