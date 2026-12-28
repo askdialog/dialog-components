@@ -1,5 +1,11 @@
+import { createLayers, layers, recordLayerDecision } from "./dialogLayer.js";
 import { CONSENT_QUEUE_FILL } from "../core/eventNames.js";
-import { allowsEvent, hasPageKey, resolvePageOptions } from "./registry.js";
+import {
+  allowsEvent,
+  hasPageKey,
+  MAX_PENDING_EVENTS,
+  resolvePageOptions,
+} from "./registry.js";
 import {
   consent,
   eventSource,
@@ -17,6 +23,7 @@ import { failStart, readiness, subscribeVisitor } from "./tracker.js";
 export const NATIVE_DELIVERED = Symbol.for("@askdialog/native-delivered/v1");
 
 const localInstance = {
+  layers,
   supportsDialogBridge: true,
   api: { consent, identifiers, init, track },
   supportsPageRegistry: true,
@@ -27,6 +34,7 @@ const localInstance = {
 };
 
 interface TrackerInstance {
+  layers?: typeof layers;
   supportsDialogBridge?: boolean;
   api?: Partial<typeof localInstance.api>;
   failStart?: typeof failStart;
@@ -63,6 +71,27 @@ export const getTrackerInstance = (): TrackerInstance => {
     // Server-side imports and calls have no browser instance to share.
     return localInstance;
   }
+};
+
+export const getTrackerLayers = (): typeof layers => {
+  const instance = getTrackerInstance();
+  if (instance.layers !== undefined) return instance.layers;
+  const legacy = createLayers();
+  if (!Object.isExtensible(instance)) return legacy;
+  instance.layers = legacy;
+  // A prior tracker cannot report historical decisions, but can still share
+  // new ones from the moment a compatible script or reader attaches.
+  if (instance.api?.consent !== undefined) {
+    let attaching = true;
+    instance.subscribeConsent?.((granted) => {
+      // A synchronous grant describes the current state, not the time of grant.
+      if (attaching && granted) return;
+      recordLayerDecision(granted, MAX_PENDING_EVENTS, legacy);
+    });
+    attaching = false;
+  }
+
+  return legacy;
 };
 
 // Older bundles can call window.__dialogTracker.api.init directly. Both paths must reserve first.
