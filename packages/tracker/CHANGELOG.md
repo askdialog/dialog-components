@@ -1,5 +1,11 @@
 # @askdialog/tracker
 
+## 0.6.1
+
+### Patch Changes
+
+- 9519ff6: Share consent decisions and pending limits with Dialog interaction readers that attach after the tracker starts.
+
 ## 0.6.0
 
 ### Minor Changes
