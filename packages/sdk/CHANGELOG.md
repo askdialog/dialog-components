@@ -1,5 +1,12 @@
 # @askdialog/dialog-sdk
 
+## 3.24.1
+
+### Patch Changes
+
+- ea3c73d: Respect prior refusals and pending event limits when the SDK starts reading Dialog interactions after a consent change.
+- ef51544: Start native Dialog interaction delivery when initializing a compatible SDK client, even if the assistant is delayed or blocked. Clients sharing an API key reuse the same delivery path.
+
 ## 3.24.0
 
 ### Minor Changes
