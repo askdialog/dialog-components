@@ -841,13 +841,17 @@ path. Standalone `tracker.js` still processes tag commands independently.
 
 The compatible storefront widget can start first. After tracker initialization,
 before exposing `window.DialogTracking`, it calls the same idempotent entry point.
+Pass the market reader at startup because existing layer entries are read
+synchronously. Explicit locale, country and page product on each entry take
+precedence. Attach the reader on every mount, including when another client
+already owns the bridge.
 Authorized callbacks wait for a PostHog receiver without a cap. Only an internal
 loader guaranteed to have no such receiver may choose `"native-only"` at first
 activation, before creating any SDK clients.
 
 ```ts
 function connectReceiver(apiKey: string) {
-  const bridge = startDialogEventBridge(apiKey);
+  const bridge = startDialogEventBridge(apiKey, "with-posthog", readCurrentMarket);
   if (!bridge) return connectLegacyReceiver();
 
   const detachContext = bridge.attachContext(readCurrentMarket);

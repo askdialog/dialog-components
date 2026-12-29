@@ -39,11 +39,28 @@ const occurrence = (market: DialogMarket): DialogOccurrence => ({
   url: window.location.href,
 });
 
-const createBridge = (layer: unknown[], nativeOnly: boolean): PageBridge => {
+const layerMarket = (
+  properties: Record<string, unknown>,
+  fallback: DialogMarket,
+): DialogMarket => {
+  const market = { ...fallback };
+  for (const key of ["locale", "country_code", "page_product_id"] as const) {
+    const value = properties[key];
+    if (typeof value === "string" && value.trim() !== "") market[key] = value;
+  }
+
+  return market;
+};
+
+const createBridge = (
+  layer: unknown[],
+  nativeOnly: boolean,
+  readMarket = pageMarket,
+): PageBridge => {
   const queue = nativeOnly ? undefined : new ReplayQueue();
   let listener: DialogLayerReceiver | undefined;
   let compatibleReceiver = false;
-  let resolver = pageMarket;
+  let resolver = readMarket;
   const market = (): DialogMarket => {
     try {
       return resolver();
@@ -102,7 +119,7 @@ const createBridge = (layer: unknown[], nativeOnly: boolean): PageBridge => {
   (window as BridgeWindow)[bridgeKey] = bridge;
   queue?.observeConsent();
   observeLayer(layer, (name, properties, allows) => {
-    const context = market();
+    const context = layerMarket(properties, market());
     deliverNative(name, properties, context, allows);
     if (isCatalogueEvent(name) || !allows("posthog")) return;
     queue?.emit(() => {
@@ -150,6 +167,7 @@ const availableLayer = (): unknown[] | undefined => {
 export const startDialogEventBridge = (
   apiKey: string,
   destination: "native-only" | "with-posthog" = "with-posthog",
+  readMarket?: () => DialogMarket,
 ): DialogEventBridge | undefined => {
   const page = currentPageOptions();
   if (page?.apiKey !== apiKey) return undefined;
@@ -160,5 +178,5 @@ export const startDialogEventBridge = (
   const layer = availableLayer();
   if (layer === undefined) return undefined;
 
-  return createBridge(layer, destination === "native-only");
+  return createBridge(layer, destination === "native-only", readMarket);
 };
