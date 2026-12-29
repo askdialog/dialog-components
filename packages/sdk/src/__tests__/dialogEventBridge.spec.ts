@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
+import { init } from "@askdialog/tracker";
 import { createDialog } from "../createDialog";
 import { Dialog } from "../Dialog";
 import { getDialogEventBridge, startDialogEventBridge } from "../events/bridge";
@@ -136,4 +137,34 @@ it("attributes queued actions to the initial product and live actions to the cur
     "initial",
     "next",
   ]);
+});
+
+it("captures the widget market on first read and keeps the original values through consent and detach", () => {
+  const first = { locale: "fr", country_code: "FR", page_product_id: "p1" };
+  const market = { ...first };
+  const original = { locale: "en", country_code: "US", page_product_id: "p0" };
+  const read = () => market;
+  init({ apiKey: "shop", pageViews: false });
+  layer.push(interaction, { ...interaction, ...original });
+  const owner = startDialogEventBridge("shop", "with-posthog", read);
+  assert.isDefined(owner);
+  const detach = owner.attachContext(read);
+  const posthog = vi.fn();
+  owner.attachPostHog(posthog);
+  startDialogEventBridge("shop", "with-posthog", () => original);
+  market.page_product_id = "p2";
+  layer.push({ event: "dialog_product_list_view" });
+  detach();
+  layer.push(interaction);
+  consent(true);
+
+  expect(track.mock.calls).toHaveLength(4);
+  expect(track.mock.calls[0][1]).toMatchObject(first);
+  expect(track.mock.calls[1][1]).toMatchObject(original);
+  expect(track.mock.calls[2][1]).toMatchObject(market);
+  expect(track.mock.calls[3][1]).not.toHaveProperty("page_product_id");
+  expect(posthog.mock.calls).toHaveLength(3);
+  expect(posthog.mock.calls[0][2]).toMatchObject(first);
+  expect(posthog.mock.calls[1][2]).toMatchObject(original);
+  expect(posthog.mock.calls[2][2]).not.toHaveProperty("page_product_id");
 });
