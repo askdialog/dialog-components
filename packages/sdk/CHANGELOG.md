@@ -1,5 +1,11 @@
 # @askdialog/dialog-sdk
 
+## 3.24.2
+
+### Patch Changes
+
+- 7611868: Preserve the locale, country and page product of queued interactions when the widget starts event delivery.
+
 ## 3.24.1
 
 ### Patch Changes
