@@ -1,177 +1,133 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
+import { createDialog } from "../createDialog";
 import { Dialog } from "../Dialog";
-import { CurrentProduct } from "../types/constructor";
+import { getDialogEventBridge } from "../events/bridge";
+import { bridgeKey } from "../events/bridgeState";
 
-// The full Dialog constructor touches window/localStorage; these tests only
-// exercise the current-product dataset contract, so the instance is built
-// from the prototype with just the fields the tested paths read.
-const buildDialog = (currentProduct?: CurrentProduct): Dialog => {
-  const dialog = Object.create(Dialog.prototype) as Dialog;
-  Object.assign(dialog, {
-    _apiKey: "api-key-1",
-    _userId: "user-1",
-    _locale: "fr-FR",
-    _ignoreOneTrustAutoBlock: false,
-    _disableAddToCart: false,
-    _currentProduct: currentProduct,
-  });
+const options = { apiKey: "shop", locale: "fr-FR", currency: "EUR" };
+const root = () => document.getElementById("dialog-shopify-ai");
 
-  return dialog;
-};
-
-interface FakeMountNode {
-  dataset: Record<string, string>;
-}
-
-const stubDocument = (options: { mounted: boolean } = { mounted: true }) => {
-  const script = { setAttribute: vi.fn() };
-  const div: FakeMountNode = { dataset: {} };
-  // _loadAssistant appends the mount node; getElementById reflects that.
-  let mounted = options.mounted;
-  vi.stubGlobal("document", {
-    createElement: (tag: string) => (tag === "script" ? script : div),
-    getElementById: (id: string) =>
-      mounted && id === "dialog-shopify-ai" ? div : null,
-    body: {
-      appendChild: vi.fn(() => {
-        mounted = true;
-      }),
-    },
-    head: { insertBefore: vi.fn(), firstChild: null },
-  });
-
-  return { div };
-};
-
-// Fake timers keep the deferred script injection from firing after the
-// document stub is torn down.
-const loadAssistant = (dialog: Dialog): void => {
+beforeEach(() => {
   vi.useFakeTimers();
-  (dialog as unknown as { _loadAssistant(): void })._loadAssistant();
-};
+  vi.stubGlobal("__dialogTracker", {
+    supportsPageRegistry: true,
+    api: { init: vi.fn() },
+  });
+});
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+  delete window.dialog;
+  Reflect.deleteProperty(window, bridgeKey);
+  Reflect.deleteProperty(window, Symbol.for("@askdialog/page/v1"));
   vi.useRealTimers();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-describe("Dialog current product — constructor option", () => {
-  it("writes the product dataset on the mount node at load", () => {
-    const { div } = stubDocument();
+it("keeps the active product and variant for an assistant loaded after navigation", () => {
+  const page = createDialog(options);
+  page.setCurrentProduct("A", "1");
+  const other = createDialog(options);
+  other.setCurrentProduct("B", "2");
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const refused = createDialog({ apiKey: "another" });
+  refused.clearCurrentProduct();
+  refused.setCurrentProduct("wrong");
+  expect(root()).toBeNull();
 
-    loadAssistant(buildDialog({ id: "6980", variantId: "42" }));
-
-    expect(div.dataset.productId).toBe("6980");
-    expect(div.dataset.variantId).toBe("42");
-  });
-
-  it("omits the variant key when no variant is declared", () => {
-    const { div } = stubDocument();
-
-    loadAssistant(buildDialog({ id: "6980" }));
-
-    expect(div.dataset.productId).toBe("6980");
-    expect(div.dataset.variantId).toBeUndefined();
-  });
-
-  it("leaves the mount node free of product keys by default", () => {
-    const { div } = stubDocument();
-
-    loadAssistant(buildDialog());
-
-    expect(div.dataset.productId).toBeUndefined();
-    expect(div.dataset.variantId).toBeUndefined();
-  });
+  new Dialog({ ...options, product: { id: "A" } });
+  expect(root()?.dataset).toMatchObject({ productId: "B", variantId: "2" });
 });
 
-describe("Dialog current product — constructor validation", () => {
-  it("rejects an invalid constructor product id and keeps the mount node clean", () => {
-    const { div } = stubDocument();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    const dialog = buildDialog();
-    Object.assign(dialog, { _currentProduct: undefined });
+it("keeps an explicit collection page clear even if a late constructor supplies a product", () => {
+  const page = createDialog(options);
+  page.setCurrentProduct("A", "1");
+  page.clearCurrentProduct();
 
-    // Mirror the constructor guard through the public setter contract.
-    dialog.setCurrentProduct("");
-    loadAssistant(dialog);
-
-    expect(div.dataset.productId).toBeUndefined();
-    expect(consoleError).toHaveBeenCalled();
-    consoleError.mockRestore();
-  });
+  new Dialog({ ...options, product: { id: "A", variantId: "1" } });
+  expect(root()?.dataset).not.toHaveProperty("productId");
+  expect(root()?.dataset).not.toHaveProperty("variantId");
 });
 
-describe("Dialog.setCurrentProduct / clearCurrentProduct", () => {
-  it("writes the dataset on the existing mount node", () => {
-    const { div } = stubDocument();
-    const dialog = buildDialog();
-
-    dialog.setCurrentProduct("6980", "42");
-
-    expect(div.dataset.productId).toBe("6980");
-    expect(div.dataset.variantId).toBe("42");
+it("updates the existing assistant from both APIs without retaining a stale variant", () => {
+  const assistant = new Dialog({
+    ...options,
+    product: { id: "A", variantId: "1" },
   });
+  const mounted = root();
+  expect(mounted?.dataset).toMatchObject({ productId: "A", variantId: "1" });
 
-  it("drops a stale variant when the next product has none", () => {
-    const { div } = stubDocument();
-    const dialog = buildDialog();
+  const page = createDialog(options);
+  page.setCurrentProduct("B");
+  expect(mounted?.dataset.productId).toBe("B");
+  expect(mounted?.dataset).not.toHaveProperty("variantId");
 
-    dialog.setCurrentProduct("6980", "42");
-    dialog.setCurrentProduct("7001");
+  assistant.setCurrentProduct("C", "3");
+  expect(mounted?.dataset).toMatchObject({ productId: "C", variantId: "3" });
+  assistant.clearCurrentProduct();
+  expect(mounted?.dataset).not.toHaveProperty("productId");
+  expect(mounted?.dataset).not.toHaveProperty("variantId");
+  expect(root()).toBe(mounted);
+});
 
-    expect(div.dataset.productId).toBe("7001");
-    expect(div.dataset.variantId).toBeUndefined();
+it("ignores an invalid initial product or update without clearing a valid declaration", () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const assistant = new Dialog({ ...options, product: { id: "" } });
+  expect(root()?.dataset).not.toHaveProperty("productId");
+  assistant.setCurrentProduct("A");
+  assistant.setCurrentProduct("  ");
+  expect(root()?.dataset.productId).toBe("A");
+  expect(console.error).toHaveBeenCalledTimes(2);
+});
+
+it("reports invalid constructor options even when the page already owns the product", () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  createDialog(options).setCurrentProduct("A");
+  const invalid = { ...options, product: { id: "" } };
+  new Dialog(invalid);
+  new Dialog(invalid);
+  expect(error).toHaveBeenCalledTimes(2);
+  expect(root()?.dataset.productId).toBe("A");
+});
+
+it("captures the declared product at interaction time without an assistant", () => {
+  const track = vi.fn();
+  const layer: unknown[] = [];
+  vi.stubGlobal("dialogDataLayer", layer);
+  let consent: (granted: boolean) => void = () => {};
+  vi.stubGlobal("__dialogTracker", {
+    supportsPageRegistry: true,
+    supportsDialogBridge: true,
+    api: { init: vi.fn(), track },
+    subscribeConsent(listener: typeof consent) {
+      consent = listener;
+
+      return () => {};
+    },
   });
-
-  it("removes both keys on clearCurrentProduct", () => {
-    const { div } = stubDocument();
-    const dialog = buildDialog();
-
-    dialog.setCurrentProduct("6980", "42");
-    dialog.clearCurrentProduct();
-
-    expect(div.dataset.productId).toBeUndefined();
-    expect(div.dataset.variantId).toBeUndefined();
-  });
-
-  it("rejects an empty productId without touching the dataset", () => {
-    const { div } = stubDocument();
-    const dialog = buildDialog();
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-
-    dialog.setCurrentProduct("  ");
-
-    expect(div.dataset.productId).toBeUndefined();
-    expect(consoleError).toHaveBeenCalled();
-    consoleError.mockRestore();
-  });
-
-  it("warns when the mount node is missing", () => {
-    stubDocument({ mounted: false });
-    const dialog = buildDialog();
-    const consoleWarn = vi
-      .spyOn(console, "warn")
-      .mockImplementation(() => undefined);
-
-    dialog.setCurrentProduct("6980");
-
-    expect(consoleWarn).toHaveBeenCalled();
-    consoleWarn.mockRestore();
-  });
-
-  it("tolerates a missing mount node and applies the value at load", () => {
-    const { div } = stubDocument({ mounted: false });
-    const dialog = buildDialog();
-
-    expect(() => dialog.setCurrentProduct("6980")).not.toThrow();
-
-    loadAssistant(dialog);
-
-    expect(div.dataset.productId).toBe("6980");
-  });
+  const interaction = {
+    event: "dialog_product_question_clicked",
+    product_question_id: "q",
+  };
+  const page = createDialog(options);
+  const posthog = vi.fn();
+  const bridge = getDialogEventBridge("shop");
+  assert.isDefined(bridge);
+  page.setCurrentProduct("A");
+  layer.push(interaction);
+  page.setCurrentProduct("B");
+  layer.push(interaction);
+  page.clearCurrentProduct();
+  layer.push(interaction);
+  consent(true);
+  bridge.attachPostHog(posthog);
+  const products = ["A", "B", undefined];
+  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
+    products,
+  );
+  expect(posthog.mock.calls.map(([, , at]) => at.page_product_id)).toEqual(
+    products,
+  );
 });

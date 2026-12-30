@@ -1,37 +1,37 @@
 // Links each event name to its properties, for `trackDialogEvent` to check them.
-import type { COMPONENT_VIEW, ComponentViewProperties } from "./componentView";
-import type { COMPONENT_OPEN, ComponentOpenProperties } from "./componentOpen";
-import type {
+import { COMPONENT_VIEW, type ComponentViewProperties } from "./componentView";
+import { COMPONENT_OPEN, type ComponentOpenProperties } from "./componentOpen";
+import {
   PRODUCT_QUESTION_VIEW,
-  ProductQuestionViewProperties,
+  type ProductQuestionViewProperties,
 } from "./productQuestionView";
-import type {
+import {
   PRODUCT_QUESTION_CLICK,
-  ProductQuestionClickProperties,
+  type ProductQuestionClickProperties,
 } from "./productQuestionClick";
-import type { MESSAGE_SUBMIT, MessageSubmitProperties } from "./messageSubmit";
-import type {
+import { MESSAGE_SUBMIT, type MessageSubmitProperties } from "./messageSubmit";
+import {
   PRODUCT_LIST_VIEW,
-  ProductListViewProperties,
+  type ProductListViewProperties,
 } from "./productListView";
-import type { PRODUCT_CLICK, ProductClickProperties } from "./productClick";
-import type { PRODUCT_ADD, ProductAddProperties } from "./productAdd";
-import type { FLOW_START, FlowStartProperties } from "./flowStart";
-import type { FLOW_STEP_VIEW, FlowStepViewProperties } from "./flowStepView";
-import type { FLOW_STEP_START, FlowStepStartProperties } from "./flowStepStart";
-import type {
+import { PRODUCT_CLICK, type ProductClickProperties } from "./productClick";
+import { PRODUCT_ADD, type ProductAddProperties } from "./productAdd";
+import { FLOW_START, type FlowStartProperties } from "./flowStart";
+import { FLOW_STEP_VIEW, type FlowStepViewProperties } from "./flowStepView";
+import { FLOW_STEP_START, type FlowStepStartProperties } from "./flowStepStart";
+import {
   FLOW_STEP_COMPLETE,
-  FlowStepCompleteProperties,
+  type FlowStepCompleteProperties,
 } from "./flowStepComplete";
-import type { FLOW_STEP_SKIP, FlowStepSkipProperties } from "./flowStepSkip";
-import type { FLOW_COMPLETE, FlowCompleteProperties } from "./flowComplete";
-import type { HANDOFF_VIEW, HandoffViewProperties } from "./handoffView";
-import type { HANDOFF_CLICK, HandoffClickProperties } from "./handoffClick";
-import type {
+import { FLOW_STEP_SKIP, type FlowStepSkipProperties } from "./flowStepSkip";
+import { FLOW_COMPLETE, type FlowCompleteProperties } from "./flowComplete";
+import { HANDOFF_VIEW, type HandoffViewProperties } from "./handoffView";
+import { HANDOFF_CLICK, type HandoffClickProperties } from "./handoffClick";
+import {
   HANDOFF_COMPLETE,
-  HandoffCompleteProperties,
+  type HandoffCompleteProperties,
 } from "./handoffComplete";
-import type { HANDOFF_FAIL, HandoffFailProperties } from "./handoffFail";
+import { HANDOFF_FAIL, type HandoffFailProperties } from "./handoffFail";
 
 export interface DialogEventProperties {
   [COMPONENT_VIEW]: ComponentViewProperties;
@@ -55,6 +55,30 @@ export interface DialogEventProperties {
 }
 
 export type DialogEventName = keyof DialogEventProperties;
+
+const catalogue = {
+  [COMPONENT_VIEW]: true,
+  [COMPONENT_OPEN]: true,
+  [PRODUCT_QUESTION_VIEW]: true,
+  [PRODUCT_QUESTION_CLICK]: true,
+  [MESSAGE_SUBMIT]: true,
+  [PRODUCT_LIST_VIEW]: true,
+  [PRODUCT_CLICK]: true,
+  [PRODUCT_ADD]: true,
+  [FLOW_START]: true,
+  [FLOW_STEP_VIEW]: true,
+  [FLOW_STEP_START]: true,
+  [FLOW_STEP_COMPLETE]: true,
+  [FLOW_STEP_SKIP]: true,
+  [FLOW_COMPLETE]: true,
+  [HANDOFF_VIEW]: true,
+  [HANDOFF_CLICK]: true,
+  [HANDOFF_COMPLETE]: true,
+  [HANDOFF_FAIL]: true,
+} satisfies Record<DialogEventName, true>;
+
+export const isCatalogueEvent = (name: string): name is DialogEventName =>
+  Object.hasOwn(catalogue, name);
 
 // Technical diagnostics bypass the merchant-facing trackDialogEvent call.
 export type { TrackerDiagnosticProperties as DialogDiagnosticProperties } from "@askdialog/tracker/core";

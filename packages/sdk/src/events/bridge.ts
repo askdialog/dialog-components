@@ -2,7 +2,7 @@ import {
   currentPageOptions,
   supportsDialogBridge,
 } from "@askdialog/tracker/registry";
-import { getAssistantRoot } from "../services/assistantRoot";
+import { pageProductId } from "../services/pageProduct";
 import { ReplayQueue } from "../services/replayQueue";
 import { snapshotPayload } from "../services/sdkEvents";
 import { DIALOG_CUSTOM_EVENT } from "../types/events";
@@ -17,7 +17,8 @@ import {
   pageBridge,
 } from "./bridgeState";
 import { getDialogDataLayer } from "./dialogLayer";
-import { deliverNative, isCatalogueEvent } from "./nativeDialogEvent";
+import { isCatalogueEvent } from "./definitions/catalogue";
+import { deliverNative } from "./nativeDialogEvent";
 import { observeLayer } from "./observeLayer";
 
 const pageMarket = (): DialogMarket => {
@@ -25,7 +26,7 @@ const pageMarket = (): DialogMarket => {
   const context = {
     locale: window.dialog?.instance?.locale ?? page?.locale,
     country_code: page?.countryCode,
-    page_product_id: getAssistantRoot()?.dataset.productId,
+    page_product_id: pageProductId(page),
   };
 
   return Object.fromEntries(

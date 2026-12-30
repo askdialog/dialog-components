@@ -58,7 +58,7 @@
     "link": "pnpm link --global",
     "unlink": "pnpm unlink",
     "watch": "tsc --watch",
-    "build:bundle:iife": "pnpm run build:prod && mkdir -p bundle && esbuild src/index.ts --bundle --platform=browser --format=iife --global-name=DialogSDK --minify --outfile=bundle/dialog-sdk.$npm_package_version.min.js",
+    "build:bundle:iife": "pnpm run build:prod && mkdir -p bundle && esbuild src/index.ts --resolve-extensions=.cdn.ts,.tsx,.ts,.jsx,.js,.css,.json --bundle --platform=browser --format=iife --global-name=DialogSDK --minify --outfile=bundle/dialog-sdk.$npm_package_version.min.js",
     "deploy:s3": "aws s3 cp bundle/dialog-sdk.$npm_package_version.min.js s3://dialog-sdk/",
     "deploy:cloudfront": "aws cloudfront create-invalidation --distribution-id E3NRPUUF94K3P6 --no-cli-pager --paths \"/dialog-sdk.$npm_package_version.min.js\"",
     "deploy:cdn": "pnpm run build:prod && pnpm run build:bundle:iife && pnpm run deploy:s3 && pnpm run deploy:cloudfront",

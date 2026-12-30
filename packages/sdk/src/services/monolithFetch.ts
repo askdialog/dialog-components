@@ -1,5 +1,6 @@
 import { identifiers } from "@askdialog/tracker";
 import { config } from "../config";
+import { raceAbort } from "../utils/raceAbort";
 
 export type ReadDeadline = number | "expired";
 
@@ -83,19 +84,7 @@ export const fetchMonolith = (
     return send();
   }
 
-  if (signal == null) {
-    return addTrackerHeaders(headers, deadline).then(send);
-  }
-
-  const listener = new AbortController();
-  const aborted = new Promise<never>((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-      signal: listener.signal,
-    });
-  });
-
-  return Promise.race([addTrackerHeaders(headers, deadline), aborted])
-    .finally(() => listener.abort())
-    .then(send);
+  return raceAbort(() => addTrackerHeaders(headers, deadline), signal).then(
+    send,
+  );
 };
