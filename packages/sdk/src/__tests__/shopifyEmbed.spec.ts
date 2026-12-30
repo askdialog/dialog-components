@@ -96,3 +96,16 @@ it("keeps a GTM page view claimed before the app scripts start", () => {
     expect.objectContaining({ pageViews: true, source: "gtm" }),
   );
 });
+
+it("applies the same defaults to the constructor with a standalone 0.5 tracker", () => {
+  vi.stubGlobal("__dialogTracker", { api });
+  renderShopifyEmbed();
+
+  new Dialog(options).track("purchase");
+
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: false }),
+  );
+  expect(api.track).not.toHaveBeenCalled();
+  expect(Reflect.has(window, Symbol.for("@askdialog/page/v1"))).toBe(false);
+});
