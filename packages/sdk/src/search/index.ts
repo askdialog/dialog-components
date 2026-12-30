@@ -1,3 +1,4 @@
+export { createSearchBinding } from "./createSearchBinding";
 export { searchControllerOptions } from "./searchControllerOptions";
 export { createSearchController } from "./createSearchController";
 export {
