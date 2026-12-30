@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reservePage } from "@askdialog/tracker/registry";
 import { createDialog } from "../createDialog";
 import { Dialog } from "../Dialog";
 
@@ -44,4 +45,54 @@ it("leaves page views and commerce to an embedded Shopify app before its scripts
     expect.objectContaining({ pageViews: false }),
   );
   expect(api.track).not.toHaveBeenCalled();
+});
+
+it("keeps the explicit checkout exception on a matching Shopify embed", () => {
+  renderShopifyEmbed();
+
+  const client = createDialog({
+    ...options,
+    tracking: { pageViews: "gtm", commerceOverrides: { purchase: "sdk" } },
+  });
+  client.track("add_to_cart");
+  client.track("purchase");
+
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: true, source: "gtm" }),
+  );
+  expect(api.track).toHaveBeenCalledExactlyOnceWith(
+    "purchase",
+    undefined,
+    "sdk",
+  );
+});
+
+it.each([
+  ["different", 'data-shop-country-code="FR"'],
+  ["shop", ""],
+])(
+  "keeps SDK coverage when the configuration key is %s and the root has %s",
+  (apiKey, marker) => {
+    vi.stubGlobal("Shopify", {});
+    renderShopifyEmbed(apiKey, marker);
+
+    createDialog(options).track("purchase");
+
+    expect(api.track).toHaveBeenCalledExactlyOnceWith(
+      "purchase",
+      undefined,
+      "sdk",
+    );
+  },
+);
+
+it("keeps a GTM page view claimed before the app scripts start", () => {
+  reservePage({ apiKey: options.apiKey, pageViewSource: "gtm" });
+  renderShopifyEmbed();
+
+  createDialog(options);
+
+  expect(api.init).toHaveBeenCalledWith(
+    expect.objectContaining({ pageViews: true, source: "gtm" }),
+  );
 });
