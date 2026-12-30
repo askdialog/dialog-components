@@ -2,6 +2,8 @@
 
 This is a manual comparison for [the storefront SDK project](https://linear.app/dialog/issue/DEC-5923). It records current behavior, including gaps. Use the same browser and settings for the candidate. Keep every run, even if a grant misses its deadline.
 
+For mixed npm and CDN installations, see the [JavaScript compatibility replay](sdk-compatibility.md).
+
 ## Replay
 
 Run from a clean checkout with Node 22+, pnpm 10, Chrome and Playwright available to Node. Use a disposable directory for Playwright if needed. No package or CI dependency changes are required.
