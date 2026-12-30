@@ -1,5 +1,7 @@
+import type * as SDK from "@askdialog/dialog-sdk";
 import {
   createSearchController,
+  createSearchDraft,
   registerDialogInstallation,
   type Dialog,
   type SearchController,
@@ -8,12 +10,19 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
-import { searchControllerOptions } from "@askdialog/dialog-sdk/search";
+import { createSearchBinding } from "@askdialog/dialog-sdk/search";
 import { onMounted, onUnmounted, shallowRef, type ShallowRef } from "vue";
+
+// Older supported peers only export the Dialog constructor.
+type LightweightClient = typeof SDK extends {
+  createDialog(...args: never[]): infer Client;
+}
+  ? Client
+  : never;
 
 export interface UseDialogSearchOptions
   extends Omit<SearchControllerOptions, "apiKey" | "analytics"> {
-  client: Dialog;
+  client: Dialog | LightweightClient;
   /** UI surface used in search analytics. */
   surface?: SearchSurface;
 }
@@ -32,7 +41,10 @@ export interface DialogSearch {
 export const useDialogSearch = (
   options: UseDialogSearchOptions,
 ): DialogSearch => {
-  const controller = createSearchController(searchControllerOptions(options));
+  const controller = createSearchBinding(options, {
+    createSearchController,
+    createSearchDraft,
+  });
 
   const state = shallowRef(controller.getSnapshot());
   const unsubscribe = controller.subscribe((snapshot) => {
@@ -40,6 +52,7 @@ export const useDialogSearch = (
   });
 
   onMounted(() => {
+    controller.start?.();
     registerDialogInstallation({
       method: "vue",
       version:
@@ -54,5 +67,7 @@ export const useDialogSearch = (
     controller.dispose();
   });
 
-  return { controller, state, theme: options.client.theme };
+  const theme = "theme" in options.client ? options.client.theme : {};
+
+  return { controller, state, theme };
 };
