@@ -61,6 +61,16 @@ export function storefront(t, mode) {
       layer.push(["consent", granted]);
       configure();
     },
+    commerce(event, ecommerce) {
+      init();
+      layer.push([
+        "event",
+        event,
+        { ...ecommerce, raw: { event, ecommerce } },
+        "gtm",
+      ]);
+      configure();
+    },
     loadTracker: () => tracker.runInContext(context),
     async flush() {
       // Let the tracker finish its serialized cookie reads before pagehide.

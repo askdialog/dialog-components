@@ -54,3 +54,79 @@ for (const mode of modes) {
     });
   }
 }
+
+const cart = { items: [{ item_id: "SKU", quantity: 1 }] };
+const orderData = { ...cart, transaction_id: "order-1" };
+
+function both(shop, client, event, data) {
+  shop.commerce(event, data);
+  client.track(event, data);
+}
+
+function sources(events) {
+  return events.map((e) => e.source + "/" + e.type.split(".").at(-1));
+}
+
+for (const mode of modes) {
+  for (const order of orders) {
+    for (const commerce of ["sdk", "gtm"]) {
+      const purchase = commerce === "gtm" ? "sdk" : "gtm";
+      test(`${mode}, ${order}, ${commerce} cart and ${purchase} purchase`, async (t) => {
+        const shop = storefront(t, mode);
+        const client = start(shop, order, {
+          pageViews: "gtm",
+          commerce,
+          commerceOverrides: { purchase },
+        });
+        client.track("dialog_product_add", {
+          feature: "search",
+          component: "search_page",
+          list_type: "search_results",
+          query_id: "Q1",
+          items: [{ item_id: "SKU", index: 1 }],
+        });
+        both(shop, client, "add_to_cart", cart);
+        both(shop, client, "add_to_cart", cart);
+        both(shop, client, "purchase", orderData);
+        await shop.flush();
+        assert.deepEqual(sources(shop.events), [
+          "gtm/page_view",
+          "sdk/dialog_product_add",
+          commerce + "/add_to_cart",
+          commerce + "/add_to_cart",
+          purchase + "/purchase",
+        ]);
+        assertIdentity(shop.events);
+        assert.equal(shop.events[1].data.properties.query_id, "Q1");
+        assert.equal(
+          shop.events.at(-1).data.properties.transaction_id,
+          "order-1",
+        );
+      });
+    }
+  }
+}
+
+test("competing sends cannot fill the pending consent queue", async (t) => {
+  const shop = storefront(t, "tracking-only");
+  const client = shop.sdk({
+    commerce: "sdk",
+    commerceOverrides: { purchase: "gtm" },
+  });
+  shop.loadTracker();
+  for (let i = 0; i < 50; i++) {
+    shop.commerce("add_to_cart", cart);
+    client.track("purchase", orderData);
+  }
+  client.track("add_to_cart", cart);
+  shop.commerce("purchase", orderData);
+  await shop.flush();
+  assert.deepEqual(shop.events, []);
+  shop.gtm(true);
+  await shop.flush();
+  assert.deepEqual(sources(shop.events), [
+    "gtm/page_view",
+    "sdk/add_to_cart",
+    "gtm/purchase",
+  ]);
+});
