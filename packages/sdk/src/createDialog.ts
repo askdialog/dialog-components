@@ -116,7 +116,8 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     mountProductBlock,
     loadAssistant,
     createSearchController,
-    setCurrentProduct,
-    clearCurrentProduct,
+    setCurrentProduct: (productId, variantId) =>
+      setCurrentProduct(page.apiKey, productId, variantId),
+    clearCurrentProduct: () => clearCurrentProduct(page.apiKey),
   };
 };

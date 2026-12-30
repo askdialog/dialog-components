@@ -268,13 +268,13 @@ export class Dialog {
    */
   public setCurrentProduct(productId: string, variantId?: string): void {
     if (this._client === null) return;
-    setCurrentProduct(productId, variantId);
+    setCurrentProduct(this._apiKey, productId, variantId);
   }
 
   /** Clear the product context on non-product pages. */
   public clearCurrentProduct(): void {
     if (this._client === null) return;
-    clearCurrentProduct();
+    clearCurrentProduct(this._apiKey);
   }
 
   public sendProductMessage(params: ProductQuestionPayload): void {
