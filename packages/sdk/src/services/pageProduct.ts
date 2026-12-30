@@ -15,18 +15,24 @@ type ProductPage = Readonly<PageOptions> & {
 const validId = (id: string): boolean =>
   typeof id === "string" && id.trim() !== "";
 
-export const initialProduct = (
+export const validateProduct = (
   product?: CurrentProduct,
 ): CurrentProduct | undefined => {
-  const page: ProductPage | undefined = currentPageOptions();
-  const declared = page?.[productKey];
-  if (declared !== undefined) return declared ?? undefined;
   if (product === undefined || validId(product.id)) return product;
   console.error(
     "Dialog: `product.id` must be a non-empty string; ignoring the constructor option.",
   );
 
   return undefined;
+};
+
+export const initialProduct = (
+  fallback?: CurrentProduct,
+): CurrentProduct | undefined => {
+  const page: ProductPage | undefined = currentPageOptions();
+  const declared = page?.[productKey];
+
+  return declared === undefined ? fallback : (declared ?? undefined);
 };
 
 export const pageProductId = (page?: ProductPage): string | undefined => {

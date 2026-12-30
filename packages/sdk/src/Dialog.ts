@@ -1,6 +1,10 @@
 /* eslint-disable max-lines */
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
-import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
+import {
+  clearCurrentProduct,
+  setCurrentProduct,
+  validateProduct,
+} from "./services/pageProduct";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -121,7 +125,8 @@ export class Dialog {
       );
       this._client.consent(true, { source: "declared" });
     }
-    if (context.needsMount) this._loadAssistant(options.product);
+    const product = validateProduct(options.product);
+    if (context.needsMount) this._loadAssistant(product);
 
     startDialogEventBridge(page.apiKey);
     announceSdkEvents();

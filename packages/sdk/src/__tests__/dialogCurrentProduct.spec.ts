@@ -78,3 +78,13 @@ it("ignores an invalid initial product or update without clearing a valid declar
   expect(root()?.dataset.productId).toBe("A");
   expect(console.error).toHaveBeenCalledTimes(2);
 });
+
+it("reports invalid constructor options even when the page already owns the product", () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  createDialog(options).setCurrentProduct("A");
+  const invalid = { ...options, product: { id: "" } };
+  new Dialog(invalid);
+  new Dialog(invalid);
+  expect(error).toHaveBeenCalledTimes(2);
+  expect(root()?.dataset.productId).toBe("A");
+});
