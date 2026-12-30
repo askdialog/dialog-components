@@ -1,5 +1,10 @@
 /* eslint-disable max-lines */
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
+import {
+  clearCurrentProduct,
+  setCurrentProduct,
+  validateProduct,
+} from "./services/pageProduct";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -38,7 +43,6 @@ import {
 import { EventsHandler } from "./EventsHandler";
 import { announceSdkEvents } from "./services/sdkEvents";
 import {
-  applyAssistantProduct,
   assistantContext,
   loadAssistant,
   writeAssistantLocale,
@@ -87,7 +91,6 @@ export class Dialog {
   private _ignoreOneTrustAutoBlock: boolean;
   private _disableAddToCart: boolean;
   private _analyticsConsent?: AnalyticsConsent;
-  private _currentProduct?: CurrentProduct;
 
   constructor(options: DialogConstructor) {
     const page = reserveClientPage(options, "constructor");
@@ -113,7 +116,6 @@ export class Dialog {
     this._callbacks = options.callbacks;
     this._disableAddToCart = options.disableAddToCart === true;
     this._analyticsConsent = options.analyticsConsent;
-    this._currentProduct = Dialog._validatedProduct(options.product);
     exposeSdkOnWindowDialog(this, Dialog.VERSION);
     this._client = startTracking(page);
     if (this._analyticsConsent === "granted") {
@@ -123,7 +125,8 @@ export class Dialog {
       );
       this._client.consent(true, { source: "declared" });
     }
-    if (context.needsMount) this._loadAssistant();
+    const product = validateProduct(options.product);
+    if (context.needsMount) this._loadAssistant(product);
 
     startDialogEventBridge(page.apiKey);
     announceSdkEvents();
@@ -249,39 +252,13 @@ export class Dialog {
    */
   public setCurrentProduct(productId: string, variantId?: string): void {
     if (this._client === null) return;
-    if (!Dialog._isValidProductId(productId)) {
-      console.error(
-        "Dialog: setCurrentProduct expects a non-empty string productId; ignoring the call. Use clearCurrentProduct() to declare a non-product page.",
-      );
-
-      return;
-    }
-    this._currentProduct = { id: productId, variantId };
-    applyAssistantProduct(this._currentProduct);
-  }
-
-  private static _validatedProduct(
-    product?: CurrentProduct,
-  ): CurrentProduct | undefined {
-    if (product === undefined || Dialog._isValidProductId(product.id)) {
-      return product;
-    }
-    console.error(
-      "Dialog: `product.id` must be a non-empty string; ignoring the constructor option.",
-    );
-
-    return undefined;
-  }
-
-  private static _isValidProductId(productId: unknown): productId is string {
-    return typeof productId === "string" && productId.trim() !== "";
+    setCurrentProduct(productId, variantId);
   }
 
   /** Clear the product context on non-product pages. */
   public clearCurrentProduct(): void {
     if (this._client === null) return;
-    this._currentProduct = undefined;
-    applyAssistantProduct(this._currentProduct);
+    clearCurrentProduct();
   }
 
   public sendProductMessage(params: ProductQuestionPayload): void {
@@ -501,13 +478,13 @@ export class Dialog {
     );
   }
 
-  private _loadAssistant(): void {
+  private _loadAssistant(product?: CurrentProduct): void {
     loadAssistant({
       apiKey: this._apiKey,
       userId: this._userId,
       locale: this._locale,
       countryCode: this._countryCode,
-      product: this._currentProduct,
+      product,
       disableAddToCart: this._disableAddToCart,
       analyticsConsent: this._analyticsConsent,
       ignoreOneTrustAutoBlock: this._ignoreOneTrustAutoBlock,

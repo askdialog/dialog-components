@@ -7,6 +7,7 @@ import {
 } from "./search/clientSearch";
 import type { SearchController } from "./search/types";
 import { reserveClientPage, startTracking } from "./services/client";
+import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
 
 export type { ClientSearchOptions };
 
@@ -32,6 +33,10 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Declare the page product on each navigation, even before the assistant loads. */
+  setCurrentProduct(productId: string, variantId?: string): void;
+  /** Call on navigation to a non-product page. */
+  clearCurrentProduct(): void;
   /** Load an independent controller. For a direct link, pass initialVisitor from prepareSearchVisitor(query). */
   createSearchController(
     options: ClientSearchOptions,
@@ -68,6 +73,8 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     return {
       consent: () => undefined,
       track: () => undefined,
+      setCurrentProduct: () => undefined,
+      clearCurrentProduct: () => undefined,
       createSearchController,
     };
   }
@@ -75,5 +82,10 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return { ...client, createSearchController };
+  return {
+    ...client,
+    createSearchController,
+    setCurrentProduct,
+    clearCurrentProduct,
+  };
 };
