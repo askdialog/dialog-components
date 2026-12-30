@@ -204,16 +204,11 @@ export class Dialog {
   /** `limit` (1 to 5) defaults to 2 server-side. */
   public async getSuggestions(
     productId: string,
-    options?: { limit?: number },
+    options?: { limit?: number; signal?: AbortSignal },
   ): Promise<Suggestion> {
     if (this._client === null) return inactiveRequest();
 
-    return loadSuggestions(
-      this._apiKey,
-      this._locale,
-      productId,
-      options?.limit,
-    );
+    return loadSuggestions(this._apiKey, this._locale, productId, options);
   }
 
   /** The widget dialog config for this client's locale. */

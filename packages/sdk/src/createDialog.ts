@@ -9,6 +9,7 @@ import {
   type LoadAssistantOptions,
   requestAssistant,
 } from "./services/assistantLoad";
+import { type BlockClient, createBlockClient } from "./services/blockClient";
 import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
 import {
   mountClientBlock,
@@ -26,6 +27,8 @@ export type {
 };
 
 export interface DialogClient {
+  /** Headless product questions for custom renderers. Inactive clients have no block. */
+  readonly productBlock: BlockClient | undefined;
   /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
   loadAssistant(options?: LoadAssistantOptions): Promise<void>;
   /** Replace the block on this target without changing the page product. */
@@ -59,6 +62,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     loadClientSearch(page, search);
   if (reservation?.kind !== "shared") {
     return {
+      productBlock: undefined,
       consent: () => undefined,
       track: () => undefined,
       setCurrentProduct: () => undefined,
@@ -73,6 +77,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
 
   return {
     ...client,
+    productBlock: createBlockClient(reservation.page),
     mountProductBlock,
     loadAssistant,
     createSearchController,

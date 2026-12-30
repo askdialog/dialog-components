@@ -8,6 +8,7 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import { searchControllerOptions } from "@askdialog/dialog-sdk/search";
 import { onMounted, onUnmounted, shallowRef, type ShallowRef } from "vue";
 
 export interface UseDialogSearchOptions
@@ -31,25 +32,7 @@ export interface DialogSearch {
 export const useDialogSearch = (
   options: UseDialogSearchOptions,
 ): DialogSearch => {
-  const { client, surface = "search_page", mode, transport, ...rest } = options;
-  const controller = createSearchController({
-    mode,
-    transport:
-      transport ??
-      (mode === "ai"
-        ? undefined
-        : (request, requestOptions) => client.search(request, requestOptions)),
-    // The controller loads the merchant's business ranking at the first open or search.
-    apiKey: client.apiKey,
-    analytics: {
-      surface,
-      trackViewSearchResults: (params) => client.trackViewSearchResults(params),
-      trackSelectSearchResult: (params) =>
-        client.trackSelectSearchResult(params),
-      trackOpenedSearch: (params) => client.trackOpenedSearch(params),
-    },
-    ...rest,
-  });
+  const controller = createSearchController(searchControllerOptions(options));
 
   const state = shallowRef(controller.getSnapshot());
   const unsubscribe = controller.subscribe((snapshot) => {
@@ -71,5 +54,5 @@ export const useDialogSearch = (
     controller.dispose();
   });
 
-  return { controller, state, theme: client.theme };
+  return { controller, state, theme: options.client.theme };
 };

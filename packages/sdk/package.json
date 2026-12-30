@@ -23,6 +23,11 @@
       "import": "./dist/impressions/index.js",
       "require": "./dist/cjs/impressions/index.js"
     },
+    "./product-block": {
+      "types": "./dist/product-block/index.d.ts",
+      "import": "./dist/product-block/index.js",
+      "require": "./dist/cjs/product-block/index.js"
+    },
     "./events": {
       "types": "./dist/events/index.d.ts",
       "import": "./dist/events/index.js",
@@ -41,6 +46,9 @@
       ],
       "impressions": [
         "dist/impressions/index.d.ts"
+      ],
+      "product-block": [
+        "dist/product-block/index.d.ts"
       ],
       "events": [
         "dist/events/index.d.ts"
