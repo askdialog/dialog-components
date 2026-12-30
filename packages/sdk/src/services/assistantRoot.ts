@@ -16,13 +16,8 @@ const mountedRoot = (): HTMLElement | null =>
     : document.getElementById(ASSISTANT_ROOT_ID);
 
 // Keep product and locale writes on the detached root until an explicit retry.
-export const getAssistantRoot = (): HTMLElement | null => {
-  const root = mountedRoot();
-  if (root !== null) return root;
-  const retry = owner()?.[retryKey];
-
-  return retry?.root ?? null;
-};
+export const getAssistantRoot = (): HTMLElement | null =>
+  mountedRoot() ?? owner()?.[retryKey]?.root ?? null;
 
 export const isAssistantReady = (): boolean => {
   const host: Window & { dialogAssistant?: { isReady?: boolean } } = window;
