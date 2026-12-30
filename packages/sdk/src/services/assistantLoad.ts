@@ -12,7 +12,7 @@ import { conflictsWithInstallation } from "./client";
 import { loadDialog } from "./loadDialog";
 
 const READY_EVENT = "dialogAssistant:ready";
-const READY_TIMEOUT_MS = 60_000;
+export const READY_TIMEOUT_MS = 60_000;
 const loadKey = Symbol.for("@askdialog/page/assistant");
 
 interface AssistantLoad {
