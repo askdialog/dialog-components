@@ -107,9 +107,9 @@ it.each(["change", "clear"])(
     });
     vi.advanceTimersByTime(50);
     owner.setCurrentProduct("B", "2");
-    if (action === "clear") owner.clearCurrentProduct();
     owner.setLocale("de", "AT");
     document.scripts[0].dispatchEvent(new Event("error"));
+    if (action === "clear") createDialog(settings).clearCurrentProduct();
     new Dialog(settings);
     const dataset = document.getElementById("dialog-shopify-ai")?.dataset;
     expect(dataset?.productId).toBe(action === "clear" ? undefined : "B");

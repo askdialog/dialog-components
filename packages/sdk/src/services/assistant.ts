@@ -8,8 +8,9 @@ import {
   isAssistantReady,
   rememberRetry,
 } from "./assistantRoot";
+import { initialProduct, writeProduct } from "./pageProduct";
 import { resolveUserId } from "./resolveUserId";
-import type { CurrentProduct, DialogConstructor } from "../types/constructor";
+import type { DialogConstructor } from "../types/constructor";
 import {
   type DetailedLocaleInfo,
   getDetailedLocaleInfo,
@@ -77,32 +78,6 @@ export const writeAssistantLocale = (
   mountNode.dataset.language = localeInfo.language;
   // The Shopify theme extension sets data-locale to the language iso code.
   mountNode.dataset.locale = localeInfo.languageCode;
-};
-
-export const applyAssistantProduct = (product?: CurrentProduct): void => {
-  // The runtime reads the first root even when a legacy integration has added a second one.
-  const mountNode = getAssistantRoot();
-  if (mountNode === null) {
-    console.warn(
-      "Dialog: assistant mount node not found; the current product declaration has no effect.",
-    );
-
-    return;
-  }
-
-  if (product === undefined) {
-    delete mountNode.dataset.productId;
-    delete mountNode.dataset.variantId;
-
-    return;
-  }
-
-  mountNode.dataset.productId = product.id;
-  if (product.variantId === undefined) {
-    delete mountNode.dataset.variantId;
-  } else {
-    mountNode.dataset.variantId = product.variantId;
-  }
 };
 
 const injectAssistantScript = (
@@ -184,10 +159,8 @@ export const loadAssistant = (options: AssistantOptions): void => {
   if (analyticsConsent === "granted") {
     root.dataset.analyticsConsent = analyticsConsent;
   }
+  writeProduct(root, initialProduct(product));
   document.body.appendChild(root);
-  if (product !== undefined) {
-    applyAssistantProduct(product);
-  }
 
   setTimeout(() => injectAssistantScript(root, options, 0), SCRIPT_DELAY_MS);
 };

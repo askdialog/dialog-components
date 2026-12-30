@@ -11,6 +11,7 @@ import {
   type LoadAssistantOptions,
   requestAssistant,
 } from "./services/assistantLoad";
+import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
 
 export type { LoadAssistantOptions, ClientSearchOptions };
 
@@ -38,6 +39,10 @@ export interface CreateDialogOptions
 export interface DialogClient {
   /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
   loadAssistant(options?: LoadAssistantOptions): Promise<void>;
+  /** Declare the page product on each navigation, even before the assistant loads. */
+  setCurrentProduct(productId: string, variantId?: string): void;
+  /** Call on navigation to a non-product page. */
+  clearCurrentProduct(): void;
   /** Load an independent controller. For a direct link, pass initialVisitor from prepareSearchVisitor(query). */
   createSearchController(
     options: ClientSearchOptions,
@@ -76,6 +81,8 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     return {
       consent: () => undefined,
       track: () => undefined,
+      setCurrentProduct: () => undefined,
+      clearCurrentProduct: () => undefined,
       createSearchController,
       loadAssistant,
     };
@@ -84,5 +91,11 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return { ...client, createSearchController, loadAssistant };
+  return {
+    ...client,
+    loadAssistant,
+    createSearchController,
+    setCurrentProduct,
+    clearCurrentProduct,
+  };
 };
