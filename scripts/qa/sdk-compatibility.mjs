@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { lightweight } from "./sdk-lightweight.mjs";
 import { fixture } from "./sdk-fixture.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -13,10 +14,10 @@ const { buildSync } = createRequire(
 const options = { apiKey: "fixture", locale: "fr-FR", currency: "EUR" };
 const theme = { fontFamily: "Arial" };
 
-function pkgVersion(root) {
-  return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-}
-function entries(root, version) {
+function entries(root, bundle, candidate = false) {
+  const { version } = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
   const npm = buildSync({
     entryPoints: [join(root, "dist/index.js")],
     bundle: true,
@@ -25,17 +26,14 @@ function entries(root, version) {
     write: false,
   }).outputFiles[0].text;
   const cdn = readFileSync(
-    join(
-      version ? versionRoot : "packages/sdk/bundle",
-      `dialog-sdk.${version ?? candidateVersion}.min.js`,
-    ),
+    join(bundle, `dialog-sdk.${version}.min.js`),
     "utf8",
   );
   return [
     { content: npm, global: "SDK" },
     { content: cdn, global: "DialogSDK" },
   ].map((entry) => {
-    const label = `${version ?? "candidate"}:${entry.global}`;
+    const label = `${candidate ? "candidate" : version}:${entry.global}`;
     console.log(
       JSON.stringify({ label, gzip: gzipSync(entry.content).length }),
     );
@@ -128,16 +126,19 @@ async function constructors(page, report, first, second) {
     report.events.map(([name]) => name),
     ["page_view"],
   );
-  console.log(first.label, second.label, "constructors OK");
+  console.log(first.label, second.label, "Search, retry and constructors OK");
 }
 
 const [, , versionRoot] = process.argv;
+assert.ok(
+  versionRoot,
+  "Pass the directory containing the published SDK and its CDN bundle",
+);
 const published = entries(
   join(versionRoot, "node_modules/@askdialog/dialog-sdk"),
-  pkgVersion(join(versionRoot, "node_modules/@askdialog/dialog-sdk")),
+  versionRoot,
 );
-const candidateVersion = pkgVersion("packages/sdk");
-const candidate = entries("packages/sdk");
+const candidate = entries("packages/sdk", "packages/sdk/bundle", true);
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
 });
@@ -147,10 +148,14 @@ try {
       for (const [first, second] of [
         [a, b],
         [b, a],
-      ])
+      ]) {
+        await replay((page, report) =>
+          lightweight(page, report, { first, second, options, theme }),
+        );
         await replay((page, report) =>
           constructors(page, report, first, second),
         );
+      }
     }
 } finally {
   await browser.close();
