@@ -3,33 +3,8 @@ import { track } from "@askdialog/tracker";
 import * as events from "./index";
 import type { DialogMarket } from "./bridgeState";
 
-const catalogue: ReadonlySet<string> = new Set<events.DialogEventName>([
-  events.COMPONENT_VIEW,
-  events.COMPONENT_OPEN,
-  events.PRODUCT_QUESTION_VIEW,
-  events.PRODUCT_QUESTION_CLICK,
-  events.MESSAGE_SUBMIT,
-  events.PRODUCT_LIST_VIEW,
-  events.PRODUCT_CLICK,
-  events.PRODUCT_ADD,
-  events.FLOW_START,
-  events.FLOW_STEP_VIEW,
-  events.FLOW_STEP_START,
-  events.FLOW_STEP_COMPLETE,
-  events.FLOW_STEP_SKIP,
-  events.FLOW_COMPLETE,
-  events.HANDOFF_VIEW,
-  events.HANDOFF_CLICK,
-  events.HANDOFF_COMPLETE,
-  events.HANDOFF_FAIL,
-]);
-
 const hasMessageId = (id: unknown): boolean =>
   typeof id === "string" && id.trim() !== "";
-
-export const isCatalogueEvent = (
-  name: string,
-): name is events.DialogEventName => catalogue.has(name);
 
 export const questionName = (
   name: string,
@@ -48,7 +23,7 @@ export const deliverNative = (
   market: DialogMarket,
   allows: LayerAllows,
 ): void => {
-  if (isCatalogueEvent(name)) {
+  if (events.isCatalogueEvent(name)) {
     if (name === events.MESSAGE_SUBMIT && !hasMessageId(properties.message_id))
       return;
     if (!allows("native")) return;
