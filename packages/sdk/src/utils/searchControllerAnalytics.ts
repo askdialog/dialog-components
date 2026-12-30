@@ -1,3 +1,5 @@
+import { trackDialogEvent } from "../events";
+import { trackSearchOpen } from "./searchOpen";
 import { SearchProductHit, SearchResult } from "../types/search";
 import {
   SearchAnalyticsEnvelope,
@@ -59,12 +61,7 @@ export function createControllerAnalytics(
 
   return {
     open() {
-      analytics.trackOpenedSearch?.({
-        surface: analytics.surface,
-        search_type: "lexical",
-        ...marker,
-      });
-      catalogue?.open();
+      trackSearchOpen(analytics.surface, analytics, trackDialogEvent);
     },
     onResponse(result) {
       envelope = {

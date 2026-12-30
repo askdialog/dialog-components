@@ -1,21 +1,30 @@
 import type { DialogClient } from "../createDialog";
 import { searchIndexName } from "../services/search";
 import { SearchStatus } from "../types/searchController";
-import type { createSearchController } from "./createSearchController";
+import { trackSearchOpen } from "../utils/searchOpen";
+import type {
+  BoundController,
+  createSearchController,
+} from "./createSearchController";
 import type { createSearchDraft } from "./createSearchDraft";
 import { createListeners } from "./listeners";
 import {
   type SearchClient,
   searchControllerOptions,
 } from "./searchControllerOptions";
-import { nextSearchState, searchStateChange } from "./searchState";
+import {
+  nextSearchState,
+  readIndexState,
+  searchStateChange,
+} from "./searchState";
 import type {
   SearchController,
   SearchControllerOptions,
   SearchSnapshot,
 } from "./types";
 
-type Lightweight = Pick<DialogClient, "createSearchController">;
+type Lightweight = Pick<DialogClient, "createSearchController"> &
+  Partial<Pick<DialogClient, "track" | "trackOpenedSearch">>;
 type BindingOptions = Omit<SearchControllerOptions, "apiKey" | "analytics"> & {
   client: SearchClient | Lightweight;
   surface?: SearchControllerOptions["analytics"]["surface"];
@@ -86,6 +95,15 @@ export const createSearchBinding = (
     if (pendingSearch === "submit") ready.search();
   };
 
+  const resumeOpen = (ready: BoundController) => {
+    if (!opened) return;
+    if (ready.resumeOpen !== undefined) return ready.resumeOpen();
+    // SDK 3.25–3.26 can only open and track together. Never replay a past action.
+    if (pendingSearch !== undefined) return;
+    const { searchState } = ready.getSnapshot();
+    if (readIndexState(searchState, index).query === "") ready.search();
+  };
+
   const start = () => {
     if (disposed || current !== undefined || loading !== undefined) return;
     loading = new AbortController();
@@ -100,7 +118,7 @@ export const createSearchBinding = (
           if (disposed) return ready.dispose();
           current = ready;
           applyPending(ready);
-          if (opened) ready.open();
+          resumeOpen(ready);
           ready.subscribe(publish);
           publish(ready.getSnapshot());
         },
@@ -134,7 +152,10 @@ export const createSearchBinding = (
     open() {
       if (disposed) return;
       if (current !== undefined) return current.open();
+      // Only the request can wait. The tracker needs consent and context at the action.
+      if (opened) return;
       opened = true;
+      trackSearchOpen(surface, client, client.track);
     },
     search() {
       if (disposed) return;
@@ -145,7 +166,8 @@ export const createSearchBinding = (
       if (disposed) return;
       if (current !== undefined) return current.close();
       closed = true;
-      opened = edited = false;
+      opened = false;
+      edited = false;
       pendingSearch = undefined;
       publish({
         ...snapshot,

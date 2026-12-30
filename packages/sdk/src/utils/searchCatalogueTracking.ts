@@ -2,9 +2,6 @@
 // messages: the open, the results seen under the Dialog view rule, the empty
 // state included, and each click. A click never counts as a view.
 import {
-  COMPONENT_OPEN,
-  DialogEventComponent,
-  DialogEventFeature,
   DialogEventListType,
   PRODUCT_CLICK,
   PRODUCT_LIST_VIEW,
@@ -13,20 +10,12 @@ import {
 import { createImpressionTracker, ImpressionTracker } from "../impressions";
 import { SearchProductHit, SearchResult } from "../types/search";
 import { SearchResultItem, SearchSurface } from "../types/searchAnalytics";
-
-// `smart_discovery` is retired: it sends no catalogue event.
-const SURFACE_COMPONENTS: Partial<Record<SearchSurface, DialogEventComponent>> =
-  {
-    autocomplete: DialogEventComponent.SearchBar,
-    search_page: DialogEventComponent.SearchPage,
-    ai_bar: DialogEventComponent.AiBar,
-  };
+import { searchLocation } from "./searchOpen";
 
 // Never a product id: the impression tracker's id of the empty state.
 const EMPTY_STATE_ID = "";
 
 export interface SearchCatalogueTracking {
-  open(): void;
   /** Start a new view context for each new products result. */
   onResponse(result: SearchResult<SearchProductHit>): void;
   observeResult(element: Element, item: SearchResultItem): void;
@@ -40,12 +29,8 @@ export interface SearchCatalogueTracking {
 export function createSearchCatalogueTracking(
   surface: SearchSurface,
 ): SearchCatalogueTracking | undefined {
-  const component = SURFACE_COMPONENTS[surface];
-  // The catalogue lives on the page's `window.dialogDataLayer`.
-  if (component === undefined || typeof window === "undefined") {
-    return undefined;
-  }
-  const location = { feature: DialogEventFeature.Search, component };
+  const location = searchLocation(surface);
+  if (location === undefined) return undefined;
   let queryId: string | undefined;
   let empty = false;
   // One-based rank of each product seen in the current result.
@@ -76,9 +61,6 @@ export function createSearchCatalogueTracking(
   };
 
   return {
-    open() {
-      trackDialogEvent(COMPONENT_OPEN, location);
-    },
     onResponse(result) {
       // Send the previous result's views before replacing its context.
       views?.reset();
