@@ -1,5 +1,15 @@
 # @askdialog/dialog-sdk
 
+## 3.25.0
+
+### Minor Changes
+
+- 507823d: Use `await client.createSearchController(options)` on a `createDialog` client for Search without the assistant. Each controller uses the client's API key, keeps its own UI state, and forwards Search events to the shared tracking bridge unless you supply your own callbacks. The standalone `createSearchController` stays synchronous.
+- 96f6c5f: Use `createDialog().loadAssistant()` to start the assistant on demand. Same-key clients share readiness and can retry a failed script load. The legacy constructor still starts the assistant automatically.
+- c8e33e7: Read the theme values supplied to each Dialog instance through `themeOverrides`. The existing `theme` property still includes Dialog defaults.
+- ca94bcd: Expose catalogue event classification and legacy product question mapping through `@askdialog/dialog-sdk/events` for storefront integrations.
+- ad533fa: Use `setCurrentProduct(productId, variantId?)` and `clearCurrentProduct()` on the lightweight `createDialog()` client to keep page attribution and an assistant loaded later in sync with storefront navigation.
+
 ## 3.24.3
 
 ### Patch Changes
