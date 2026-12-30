@@ -106,3 +106,11 @@ export function fixture(name, report) {
     return route.abort();
   };
 }
+
+export function waitForCollection(page) {
+  return page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/storefront-events/collect") &&
+      response.status() === 202,
+  );
+}

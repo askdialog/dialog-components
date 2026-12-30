@@ -1,5 +1,6 @@
 /* global window, setTimeout, clearTimeout */
 import assert from "node:assert/strict";
+import { waitForCollection } from "./sdk-fixture.mjs";
 
 async function search({ global, options }) {
   const sdk = window[global];
@@ -37,8 +38,10 @@ export async function lightweight(
   { first, second, options, theme },
 ) {
   await page.addScriptTag({ content: first.content });
-  await page.evaluate(search, { global: first.global, options });
-  await page.waitForTimeout(1500);
+  await Promise.all([
+    waitForCollection(page),
+    page.evaluate(search, { global: first.global, options }),
+  ]);
   assert.deepEqual(report.scripts, []);
   assert.equal(await page.locator("#dialog-shopify-ai").count(), 0);
   assert.deepEqual(report.requests, [["P1", "-", "-", "-"]]);

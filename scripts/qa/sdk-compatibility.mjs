@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { lightweight } from "./sdk-lightweight.mjs";
-import { fixture } from "./sdk-fixture.mjs";
+import { fixture, waitForCollection } from "./sdk-fixture.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const { buildSync } = createRequire(
@@ -63,9 +63,11 @@ async function replay(run) {
   }
 }
 
-async function constructors(page, report, first, second) {
+async function constructPair(page, first, second) {
   await page.evaluate(() => {
-    window.dialog = { _queue: [["setVariant", "old"]] };
+    window.dialog = (...args) => window.dialog._queue.push(args);
+    window.dialog._queue = [];
+    window.dialog("setVariant", { variantId: "old" });
     window.dialogLayer = [["config", "fixture"]];
     window.dialogDataLayer = [{ event: "merchant" }];
     window.opened = [];
@@ -89,6 +91,7 @@ async function constructors(page, report, first, second) {
     ({ global, options }) => {
       const sdk = window[global];
       const client = new sdk.Dialog(options);
+      window.dialog("setVariant", { variantId: "new" });
       client.consent(true);
       sdk.getDialogEventBridge(options.apiKey).attachPostHog(() => {});
       client.trackOpenedSearch({
@@ -111,12 +114,22 @@ async function constructors(page, report, first, second) {
     owner: true,
     font: theme.fontFamily,
     roots: 1,
-    queue: [["setVariant", "old"]],
+    queue: [
+      ["setVariant", { variantId: "old" }],
+      ["setVariant", { variantId: "new" }],
+    ],
     layer: [["config", "fixture"]],
     merchant: { event: "merchant" },
     opened: ["autocomplete", "search_page"],
   });
-  await page.waitForTimeout(1500);
+}
+
+async function constructors(page, report, first, second) {
+  await Promise.all([
+    page.waitForResponse("**/assets/index.js"),
+    waitForCollection(page),
+    constructPair(page, first, second),
+  ]);
   assert.equal(
     await page.locator('script[src*="/assets/index.js"]').count(),
     1,
