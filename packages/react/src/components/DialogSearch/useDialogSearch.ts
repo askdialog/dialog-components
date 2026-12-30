@@ -1,3 +1,4 @@
+import type * as SDK from "@askdialog/dialog-sdk";
 import {
   createSearchController,
   createSearchDraft,
@@ -14,7 +15,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRecreatableController } from "./recreatableController";
 
 // Older supported peers only export the Dialog constructor.
-type LightweightClient = typeof import("@askdialog/dialog-sdk") extends {
+type LightweightClient = typeof SDK extends {
   createDialog(...args: never[]): infer Client;
 }
   ? Client

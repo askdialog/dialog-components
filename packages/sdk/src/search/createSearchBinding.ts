@@ -8,7 +8,7 @@ import {
   type SearchClient,
   searchControllerOptions,
 } from "./searchControllerOptions";
-import { nextSearchState } from "./searchState";
+import { nextSearchState, searchStateChange } from "./searchState";
 import type {
   SearchController,
   SearchControllerOptions,
@@ -70,6 +70,22 @@ export const createSearchBinding = (
     listeners.notify(snapshot);
   };
 
+  const applyPending = (ready: SearchController) => {
+    if (closed) ready.close();
+    if (edited) {
+      const change = searchStateChange(
+        ready.getSnapshot().searchState,
+        snapshot.searchState,
+        index,
+      );
+      ready.setSearchState(snapshot.searchState);
+      // A filter/page change already sent. Returning to the initial query sent nothing.
+      if (change === "other") return;
+      if (change === "none") return ready.search();
+    }
+    if (submitted) ready.search();
+  };
+
   const start = () => {
     if (disposed || current !== undefined || loading !== undefined) return;
     loading = new AbortController();
@@ -83,10 +99,7 @@ export const createSearchBinding = (
         (ready) => {
           if (disposed) return ready.dispose();
           current = ready;
-          // Apply only the latest input. Replaying every keystroke can send stale requests.
-          if (closed) ready.close();
-          if (edited) ready.setSearchState(snapshot.searchState);
-          if (submitted) ready.search();
+          applyPending(ready);
           if (opened) ready.open();
           ready.subscribe(publish);
           publish(ready.getSnapshot());
@@ -109,13 +122,15 @@ export const createSearchBinding = (
     setSearchState(updater) {
       if (disposed) return;
       if (current !== undefined) return current.setSearchState(updater);
-      const { searchState } = nextSearchState(
+      const { searchState, change } = nextSearchState(
         snapshot.searchState,
         updater,
         index,
       );
-      edited = true;
-      submitted = false;
+      if (change !== "none") {
+        edited = true;
+        submitted = false;
+      }
       publish({ ...snapshot, searchState });
     },
     open() {

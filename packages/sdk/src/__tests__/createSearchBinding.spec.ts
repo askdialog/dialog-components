@@ -8,7 +8,7 @@ import type { SearchController } from "../search/types";
 const factories = { createSearchController, createSearchDraft };
 const index = "products_fr_be";
 
-const setup = () => {
+const setup = (query = "") => {
   const load = Promise.withResolvers<SearchController>();
   const client = {
     createSearchController: vi.fn<DialogClient["createSearchController"]>(
@@ -16,7 +16,13 @@ const setup = () => {
     ),
   };
   const transport = vi.fn(async () => ({ results: [] }));
-  const options = { client, transport, language: "fr", country: "BE" };
+  const options = {
+    client,
+    transport,
+    language: "fr",
+    country: "BE",
+    initialSearchState: { [index]: { query } },
+  };
   const binding = createSearchBinding(options, factories);
   const ready = createSearchController({
     ...options,
@@ -100,6 +106,29 @@ it("reports a failed load and accepts a single explicit retry", async () => {
   load.resolve(ready);
   await load.promise;
   expect(client.createSearchController).toHaveBeenCalledTimes(2);
+  expect(transport).toHaveBeenCalledOnce();
+  binding.dispose();
+});
+
+it("still searches when early edits return to the initial query", async () => {
+  const { binding, ready, load, transport } = setup("coat");
+  binding.start?.();
+  binding.search();
+  binding.setSearchState({ [index]: { query: "coats" } });
+  binding.setSearchState({ [index]: { query: "coat" } });
+  load.resolve(ready);
+  await load.promise;
+  expect(transport).toHaveBeenCalledOnce();
+  binding.dispose();
+});
+
+it("does not submit twice when the latest page change already sends immediately", async () => {
+  const { binding, ready, load, transport } = setup("coat");
+  binding.start?.();
+  binding.setSearchState({ [index]: { query: "coat", page: 2 } });
+  binding.search();
+  load.resolve(ready);
+  await load.promise;
   expect(transport).toHaveBeenCalledOnce();
   binding.dispose();
 });
