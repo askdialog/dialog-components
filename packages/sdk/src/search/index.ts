@@ -81,7 +81,6 @@ export {
   type AiOverviewStatus,
 } from "./connectAiOverview";
 export type { AiOverviewTransport } from "./aiOverviewRequests";
-
 export {
   connectRefinementList,
   type RefinementListConnector,
