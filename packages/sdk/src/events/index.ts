@@ -3,6 +3,7 @@
 // `trackDialogEvent` is the one call for every UI event; each event's name
 // constant and properties type live in their own file under `definitions/`.
 export { type LegacyDialogEventName, trackDialogEvent } from "./dialogLayer";
+export { toCatalogueProductQuestionEvent } from "./legacyProductQuestion";
 export {
   isCatalogueEvent,
   type DialogDiagnosticProperties,
