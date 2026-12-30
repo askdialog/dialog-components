@@ -31,24 +31,28 @@ export const initialProduct = (
   fallback?: CurrentProduct,
 ): CurrentProduct | undefined => {
   const page: ProductPage | undefined = currentPageOptions();
-  const declared = page?.[productKey];
+  if (page === undefined) return fallback;
+  if (page[productKey] === undefined && fallback !== undefined) {
+    page[productKey] = { ...fallback };
+  }
 
-  return declared === undefined ? fallback : (declared ?? undefined);
+  return page[productKey] ?? undefined;
 };
 
-const productRoot = (page?: ProductPage): HTMLElement | null => {
+const productRoot = (apiKey: string): HTMLElement | null => {
   const root = getAssistantRoot();
-  if (root === null || page === undefined) return root;
+  if (root === null || conflictsWithInstallation(apiKey, root)) return null;
 
-  return conflictsWithInstallation(page.apiKey, root) ? null : root;
+  return root;
 };
 
 export const pageProductId = (page?: ProductPage): string | undefined => {
+  if (page === undefined) return undefined;
   // A platform or an older SDK can also update or clear the mounted product.
-  const root = productRoot(page);
+  const root = productRoot(page.apiKey);
   if (root !== null) return root.dataset.productId;
 
-  return page === undefined ? undefined : page[productKey]?.id;
+  return page[productKey]?.id;
 };
 
 export const writeProduct = (
@@ -67,15 +71,19 @@ export const writeProduct = (
   }
 };
 
-const declareProduct = (product: CurrentProduct | null): void => {
+const declareProduct = (
+  apiKey: string,
+  product: CurrentProduct | null,
+): void => {
   const page: ProductPage | undefined = currentPageOptions();
-  if (page !== undefined) page[productKey] = product;
+  if (page?.apiKey === apiKey) page[productKey] = product;
 
-  const root = productRoot(page);
+  const root = productRoot(apiKey);
   if (root !== null) writeProduct(root, product ?? undefined);
 };
 
 export const setCurrentProduct = (
+  apiKey: string,
   productId: string,
   variantId?: string,
 ): void => {
@@ -86,7 +94,8 @@ export const setCurrentProduct = (
 
     return;
   }
-  declareProduct({ id: productId, variantId });
+  declareProduct(apiKey, { id: productId, variantId });
 };
 
-export const clearCurrentProduct = (): void => declareProduct(null);
+export const clearCurrentProduct = (apiKey: string): void =>
+  declareProduct(apiKey, null);

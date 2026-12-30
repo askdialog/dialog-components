@@ -114,44 +114,69 @@ it("leaves a late assistant from another shop untouched on navigation", () => {
   expect(mounted.dataset).toMatchObject(foreign);
 });
 
-it("captures the declared product before and after a foreign assistant mounts", () => {
-  const track = vi.fn();
-  const layer: unknown[] = [];
-  vi.stubGlobal("dialogDataLayer", layer);
-  let consent: (granted: boolean) => void = () => {};
+it("checks the constructor key when a legacy tracker has no page registry", () => {
   vi.stubGlobal("__dialogTracker", {
-    supportsPageRegistry: true,
-    supportsDialogBridge: true,
-    api: { init: vi.fn(), track },
-    subscribeConsent(listener: typeof consent) {
-      consent = listener;
-
-      return () => {};
+    api: {
+      init: vi.fn(),
+      identifiers: vi.fn(),
+      consent: vi.fn(),
+      track: vi.fn(),
     },
   });
-  const interaction = {
-    event: "dialog_product_question_clicked",
-    product_question_id: "q",
-  };
-  const page = createDialog(options);
-  const posthog = vi.fn();
-  const bridge = getDialogEventBridge("shop");
-  assert.isDefined(bridge);
-  page.setCurrentProduct("A");
-  layer.push(interaction);
-  mountForeignAssistant();
-  layer.push(interaction);
-  page.setCurrentProduct("B");
-  layer.push(interaction);
-  page.clearCurrentProduct();
-  layer.push(interaction);
-  consent(true);
-  bridge.attachPostHog(posthog);
-  const products = ["A", "A", "B", undefined];
-  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
-    products,
-  );
-  expect(posthog.mock.calls.map(([, , at]) => at.page_product_id)).toEqual(
-    products,
-  );
+  const owner = new Dialog(options);
+  root()?.remove();
+  const foreign = mountForeignAssistant();
+  owner.setCurrentProduct("B", "2");
+  owner.clearCurrentProduct();
+  expect(foreign.dataset).toMatchObject({ productId: "X", variantId: "1" });
 });
+
+it.each(["client", "constructor"])(
+  "captures the %s product before and after a foreign assistant mounts",
+  (source) => {
+    const track = vi.fn();
+    const layer: unknown[] = [];
+    vi.stubGlobal("dialogDataLayer", layer);
+    let consent: (granted: boolean) => void = () => {};
+    vi.stubGlobal("__dialogTracker", {
+      supportsPageRegistry: true,
+      supportsDialogBridge: true,
+      api: { init: vi.fn(), track },
+      subscribeConsent(listener: typeof consent) {
+        consent = listener;
+
+        return () => {};
+      },
+    });
+    const interaction = {
+      event: "dialog_product_question_clicked",
+      product_question_id: "q",
+    };
+    const page = createDialog(options);
+    const posthog = vi.fn();
+    const bridge = getDialogEventBridge("shop");
+    assert.isDefined(bridge);
+    if (source === "constructor") {
+      new Dialog({ ...options, product: { id: "A" } });
+    } else {
+      page.setCurrentProduct("A");
+    }
+    layer.push(interaction);
+    root()?.remove();
+    mountForeignAssistant();
+    layer.push(interaction);
+    page.setCurrentProduct("B");
+    layer.push(interaction);
+    page.clearCurrentProduct();
+    layer.push(interaction);
+    consent(true);
+    bridge.attachPostHog(posthog);
+    const products = ["A", "A", "B", undefined];
+    expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
+      products,
+    );
+    expect(posthog.mock.calls.map(([, , at]) => at.page_product_id)).toEqual(
+      products,
+    );
+  },
+);
