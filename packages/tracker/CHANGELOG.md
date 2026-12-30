@@ -1,5 +1,11 @@
 # @askdialog/tracker
 
+## 0.6.2
+
+### Patch Changes
+
+- 197a17c: Report pending queue saturation once after consent is granted, including the number of dropped actions.
+
 ## 0.6.1
 
 ### Patch Changes

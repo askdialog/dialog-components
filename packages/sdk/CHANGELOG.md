@@ -1,5 +1,13 @@
 # @askdialog/dialog-sdk
 
+## 3.24.3
+
+### Patch Changes
+
+- 197a17c: Report pending queue saturation once after consent is granted, including the number of dropped actions.
+- Updated dependencies [197a17c]
+  - @askdialog/tracker@0.6.2
+
 ## 3.24.2
 
 ### Patch Changes
