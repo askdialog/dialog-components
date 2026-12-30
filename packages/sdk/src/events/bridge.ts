@@ -17,7 +17,8 @@ import {
   pageBridge,
 } from "./bridgeState";
 import { getDialogDataLayer } from "./dialogLayer";
-import { deliverNative, isCatalogueEvent } from "./nativeDialogEvent";
+import { isCatalogueEvent } from "./definitions/catalogue";
+import { deliverNative } from "./nativeDialogEvent";
 import { observeLayer } from "./observeLayer";
 
 const pageMarket = (): DialogMarket => {

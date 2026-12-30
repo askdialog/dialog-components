@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, expect, it, vi } from "vitest";
 import { createDialog } from "../createDialog";
 import { Dialog } from "../Dialog";
+import { getDialogEventBridge } from "../events/bridge";
+import { bridgeKey } from "../events/bridgeState";
 
 const options = { apiKey: "shop", locale: "fr-FR", currency: "EUR" };
 const root = () => document.getElementById("dialog-shopify-ai");
@@ -17,6 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren();
   delete window.dialog;
+  Reflect.deleteProperty(window, bridgeKey);
   Reflect.deleteProperty(window, Symbol.for("@askdialog/page/v1"));
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -87,4 +90,44 @@ it("reports invalid constructor options even when the page already owns the prod
   new Dialog(invalid);
   expect(error).toHaveBeenCalledTimes(2);
   expect(root()?.dataset.productId).toBe("A");
+});
+
+it("captures the declared product at interaction time without an assistant", () => {
+  const track = vi.fn();
+  const layer: unknown[] = [];
+  vi.stubGlobal("dialogDataLayer", layer);
+  let consent: (granted: boolean) => void = () => {};
+  vi.stubGlobal("__dialogTracker", {
+    supportsPageRegistry: true,
+    supportsDialogBridge: true,
+    api: { init: vi.fn(), track },
+    subscribeConsent(listener: typeof consent) {
+      consent = listener;
+
+      return () => {};
+    },
+  });
+  const interaction = {
+    event: "dialog_product_question_clicked",
+    product_question_id: "q",
+  };
+  const page = createDialog(options);
+  const posthog = vi.fn();
+  const bridge = getDialogEventBridge("shop");
+  assert.isDefined(bridge);
+  page.setCurrentProduct("A");
+  layer.push(interaction);
+  page.setCurrentProduct("B");
+  layer.push(interaction);
+  page.clearCurrentProduct();
+  layer.push(interaction);
+  consent(true);
+  bridge.attachPostHog(posthog);
+  const products = ["A", "B", undefined];
+  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
+    products,
+  );
+  expect(posthog.mock.calls.map(([, , at]) => at.page_product_id)).toEqual(
+    products,
+  );
 });

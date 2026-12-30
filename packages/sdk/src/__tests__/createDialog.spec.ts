@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reservePage } from "@askdialog/tracker/registry";
 import { createDialog } from "../createDialog";
+import * as loader from "../search/loadController";
 
 const key = { apiKey: "fixture" };
 const api = { init: vi.fn(), consent: vi.fn(), track: vi.fn() };
@@ -136,4 +137,35 @@ it("retains the original checkout exception across client calls and merchant edi
     { transaction_id: "order" },
     "sdk",
   );
+});
+
+it("refuses a Search controller from a conflicting key before attaching routing", async () => {
+  createDialog(key);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const rejected = createDialog({ apiKey: "other" });
+  await expect(
+    rejected.createSearchController({
+      language: "fr",
+      country: "FR",
+      analytics: { surface: "search_page" },
+      routing: true,
+    }),
+  ).rejects.toThrow("inactive");
+});
+
+it("cancels a pending direct link when its surface disappears during loading", async () => {
+  const client = createDialog(key);
+  vi.spyOn(loader, "loadController").mockReturnValue(new Promise(() => {}));
+  const abort = new AbortController();
+  const cancel = vi.fn();
+  const pending = client.createSearchController({
+    language: "fr",
+    country: "FR",
+    analytics: { surface: "search_page" },
+    signal: abort.signal,
+    initialVisitor: { query: "coat", ready: new Promise(() => {}), cancel },
+  });
+  abort.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(cancel).toHaveBeenCalledOnce();
 });

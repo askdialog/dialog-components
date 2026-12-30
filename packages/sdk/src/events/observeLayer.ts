@@ -4,7 +4,7 @@ import {
   NATIVE_DELIVERED,
 } from "@askdialog/tracker/registry";
 import { CONSENT_QUEUE_FILL } from "./definitions/consentQueueFill";
-import { questionName } from "./nativeDialogEvent";
+import { questionName } from "./legacyProductQuestion";
 
 const hasEvent = (entry: unknown): entry is { event: string } =>
   typeof entry === "object" &&

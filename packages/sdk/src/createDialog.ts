@@ -1,8 +1,15 @@
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
+import {
+  type ClientSearchOptions,
+  loadClientSearch,
+} from "./search/clientSearch";
+import type { SearchController } from "./search/types";
 import { reserveClientPage, startTracking } from "./services/client";
 import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
+
+export type { ClientSearchOptions };
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -30,6 +37,10 @@ export interface DialogClient {
   setCurrentProduct(productId: string, variantId?: string): void;
   /** Call on navigation to a non-product page. */
   clearCurrentProduct(): void;
+  /** Load an independent controller. For a direct link, pass initialVisitor from prepareSearchVisitor(query). */
+  createSearchController(
+    options: ClientSearchOptions,
+  ): Promise<SearchController>;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -56,17 +67,25 @@ const reserve = (options?: CreateDialogOptions) => {
 /** Start the shared tracker without mounting UI. A refused client stays inert. */
 export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
+  const createSearchController = (search: ClientSearchOptions) =>
+    loadClientSearch(page, search);
   if (page === undefined) {
     return {
       consent: () => undefined,
       track: () => undefined,
       setCurrentProduct: () => undefined,
       clearCurrentProduct: () => undefined,
+      createSearchController,
     };
   }
 
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return { ...client, setCurrentProduct, clearCurrentProduct };
+  return {
+    ...client,
+    createSearchController,
+    setCurrentProduct,
+    clearCurrentProduct,
+  };
 };
