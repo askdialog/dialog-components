@@ -78,8 +78,7 @@ const withShopifyDefaults = (
 
 export const reserveClientPage = (
   options: PageOptions,
-  mode: "lightweight" | "constructor" = "lightweight",
-): Readonly<PageOptions> | undefined => {
+): { kind: "shared" | "legacy"; page: Readonly<PageOptions> } | undefined => {
   if (typeof window === "undefined") return undefined;
   const root = getAssistantRoot();
   if (conflictsWithInstallation(options.apiKey, root)) {
@@ -90,19 +89,22 @@ export const reserveClientPage = (
     return undefined;
   }
   const settings = withShopifyDefaults(options, root);
-  if (mode === "constructor" && isKey(options.apiKey) && hasLegacyTracker()) {
-    return settings;
+  if (isKey(options.apiKey) && hasLegacyTracker()) {
+    return { kind: "legacy", page: settings };
   }
 
-  return reservePage(settings);
+  const page = reservePage(settings);
+
+  return page === undefined ? undefined : { kind: "shared", page };
 };
 
 export const startTracking = (
   page: Readonly<PageOptions>,
+  apiUrl = config.monolithApiUrl,
 ): Pick<DialogClient, "consent" | "track"> => {
   init({
     apiKey: page.apiKey,
-    apiUrl: config.monolithApiUrl,
+    apiUrl,
     pageViews:
       page.pageViews ?? (page.platform === "shopify" ? false : undefined),
     source: page.pageViewSource,

@@ -99,7 +99,7 @@ export class Dialog {
   private _analyticsConsent?: AnalyticsConsent;
 
   constructor(options: DialogConstructor) {
-    const page = reserveClientPage(options, "constructor");
+    const page = reserveClientPage(options)?.page;
     const settings = page ?? options;
     this._apiKey = options.apiKey;
     this._locale = settings.locale ?? options.locale;

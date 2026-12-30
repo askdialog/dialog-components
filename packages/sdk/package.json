@@ -32,6 +32,11 @@
       "types": "./dist/events/index.d.ts",
       "import": "./dist/events/index.js",
       "require": "./dist/cjs/events/index.js"
+    },
+    "./storefront": {
+      "types": "./dist/storefront.d.ts",
+      "import": "./dist/storefront.js",
+      "require": "./dist/cjs/storefront.js"
     }
   },
   "typesVersions": {
@@ -47,6 +52,9 @@
       ],
       "events": [
         "dist/events/index.d.ts"
+      ],
+      "storefront": [
+        "dist/storefront.d.ts"
       ]
     }
   },
