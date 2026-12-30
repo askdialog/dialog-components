@@ -1,6 +1,5 @@
 /* eslint-disable max-lines */
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
-import type { DialogClient } from "./createDialog";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -78,7 +77,7 @@ export class Dialog {
   /** Merchant choices only. An empty object lets the widget use its SaaS theme. */
   public readonly themeOverrides: Readonly<Theme>;
 
-  private readonly _client: DialogClient | null;
+  private readonly _client: ReturnType<typeof startTracking> | null;
   private _apiKey: string;
   private _locale: string;
   private _currency: string;

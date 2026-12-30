@@ -1,7 +1,14 @@
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
+import {
+  type ClientSearchOptions,
+  loadClientSearch,
+} from "./search/clientSearch";
+import type { SearchController } from "./search/types";
 import { reserveClientPage, startTracking } from "./services/client";
+
+export type { ClientSearchOptions };
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -25,6 +32,10 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Load an independent controller. For a direct link, pass initialVisitor from prepareSearchVisitor(query). */
+  createSearchController(
+    options: ClientSearchOptions,
+  ): Promise<SearchController>;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -51,12 +62,18 @@ const reserve = (options?: CreateDialogOptions) => {
 /** Start the shared tracker without mounting UI. A refused client stays inert. */
 export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
+  const createSearchController = (search: ClientSearchOptions) =>
+    loadClientSearch(page, search);
   if (page === undefined) {
-    return { consent: () => undefined, track: () => undefined };
+    return {
+      consent: () => undefined,
+      track: () => undefined,
+      createSearchController,
+    };
   }
 
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return client;
+  return { ...client, createSearchController };
 };
