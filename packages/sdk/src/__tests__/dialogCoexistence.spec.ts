@@ -176,3 +176,24 @@ it("keeps Shopify commerce with the pixel when the legacy tracker has no registr
   client.track("purchase");
   expect(api.track).not.toHaveBeenCalled();
 });
+
+it("keeps explicit choices local even when they match Dialog defaults", () => {
+  const assistant = new Dialog(options);
+  const title = { color: "#235689" };
+  const fontFamily = "Inter, sans-serif";
+  const theme = { capitalizeCtas: false, fontFamily, title };
+  const themed = new Dialog({
+    ...options,
+    theme: { ...theme, primaryColor: undefined },
+  });
+  title.color = "#000000";
+
+  expect(window.dialog?.instance?.themeOverrides).toStrictEqual({});
+  expect(assistant.theme.fontFamily).toBe(fontFamily);
+  expect(themed.themeOverrides).toStrictEqual({
+    capitalizeCtas: false,
+    fontFamily,
+    title: { color: "#235689" },
+  });
+  expect(themed.theme.backgroundColor).toBe("#FFFFFF");
+});

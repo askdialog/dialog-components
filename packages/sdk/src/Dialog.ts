@@ -78,6 +78,9 @@ const inactiveRequest = (): Promise<never> =>
 export class Dialog {
   public static readonly VERSION = packageJson.version;
 
+  /** Merchant choices only. An empty object lets the widget use its SaaS theme. */
+  public readonly themeOverrides: Readonly<Theme>;
+
   private readonly _client: ReturnType<typeof startTracking> | null;
   private _apiKey: string;
   private _locale: string;
@@ -99,7 +102,16 @@ export class Dialog {
     this._locale = settings.locale ?? options.locale;
     this._currency = settings.currency ?? options.currency;
     this._countryCode = settings.countryCode;
-    this._theme = { ...defaultTheme, ...options.theme };
+    const theme = { ...options.theme };
+    this._theme = { ...defaultTheme, ...theme };
+    this.themeOverrides = Object.fromEntries(
+      Object.entries<unknown>(theme)
+        .filter(([, value]) => value != null)
+        .map(([key, value]) => [
+          key,
+          typeof value === "object" ? { ...value } : value,
+        ]),
+    );
     this._ignoreOneTrustAutoBlock = options.ignoreOneTrustAutoBlock === true;
     if (page === undefined) {
       this._client = null;
