@@ -4,11 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { StorefrontEvent } from "../core/envelope.js";
 
-vi.mock("./registry.js", async (original) => ({
-  ...(await original<typeof import("./registry.js")>()),
-  REPORT_QUEUE_FILL: true,
-}));
-
 const config = { apiKey: "test", pageViews: false };
 const fillType = "com.dialog.storefront.dialog_consent_queue_fill";
 const received: StorefrontEvent[] = [];
