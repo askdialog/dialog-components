@@ -68,6 +68,30 @@ it("retries a failed constructor script once with the original identity and opti
   await retry;
 });
 
+it("shares one configuration retry after a mounted widget times out", async () => {
+  const client = createDialog(settings);
+  const first = client.loadAssistant();
+  await vi.dynamicImportSettled();
+  vi.advanceTimersByTime(50);
+  document.scripts[0].dispatchEvent(new Event("load"));
+  const root = document.getElementById("dialog-shopify-ai");
+  if (root === null) throw new Error("Missing assistant mount");
+  const recover = vi.fn(() => setTimeout(ready, 0));
+  Object.assign(root, {
+    [Symbol.for("@askdialog/widget/retry-config")]: recover,
+  });
+  vi.advanceTimersByTime(60_000);
+  await expect(first).rejects.toThrow(/timed out/);
+
+  const retry = client.loadAssistant();
+  expect(createDialog(settings).loadAssistant()).toBe(retry);
+  expect(recover).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(0);
+  await retry;
+  expect(document.getElementById("dialog-shopify-ai")).toBe(root);
+  expect(document.scripts).toHaveLength(1);
+});
+
 it("stops waiting for an existing mount without removing it or taking it over", async () => {
   const root = document.createElement("div");
   root.id = "dialog-shopify-ai";

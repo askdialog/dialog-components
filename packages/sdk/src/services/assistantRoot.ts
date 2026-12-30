@@ -10,19 +10,19 @@ type Owner = Dialog & { [retryKey]?: { root: HTMLElement; run: () => void } };
 const owner = (): Owner | undefined =>
   typeof window === "undefined" ? undefined : window.dialog?.instance;
 
-const mountedRoot = (): HTMLElement | null =>
+const retryOf = (client: Owner | undefined) => client?.[retryKey];
+
+const retryConfigKey = Symbol.for("@askdialog/widget/retry-config");
+type WidgetRoot = HTMLElement & { [retryConfigKey]?: () => void };
+
+const mountedRoot = (): WidgetRoot | null =>
   typeof document === "undefined"
     ? null
     : document.getElementById(ASSISTANT_ROOT_ID);
 
 // Keep product and locale writes on the detached root until an explicit retry.
-export const getAssistantRoot = (): HTMLElement | null => {
-  const root = mountedRoot();
-  if (root !== null) return root;
-  const retry = owner()?.[retryKey];
-
-  return retry?.root ?? null;
-};
+export const getAssistantRoot = (): HTMLElement | null =>
+  mountedRoot() ?? retryOf(owner())?.root ?? null;
 
 export const isAssistantReady = (): boolean => {
   const host: Window & { dialogAssistant?: { isReady?: boolean } } = window;
@@ -35,12 +35,18 @@ export const rememberRetry = (root: HTMLElement, run: () => void): void => {
   if (client !== undefined) client[retryKey] = { root, run };
 };
 
-export const retryAssistant = (): void => {
+export const retryAssistantScript = (): void => {
   const client = owner();
-  const retry = client?.[retryKey];
+  const retry = retryOf(client);
   if (client === undefined || retry === undefined) return;
   client[retryKey] = undefined;
   if (mountedRoot() !== null || isAssistantReady()) return;
   document.body.appendChild(retry.root);
   retry.run();
+};
+
+export const retryAssistant = (): void => {
+  const root = mountedRoot();
+  if (root === null) return retryAssistantScript();
+  root[retryConfigKey]?.();
 };
