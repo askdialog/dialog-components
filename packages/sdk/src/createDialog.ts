@@ -3,6 +3,7 @@ import { config } from "./config";
 import {
   type ClientSearchOptions,
   loadClientSearch,
+  searchClient,
 } from "./search/clientSearch";
 import type { SearchController } from "./search/types";
 import {
@@ -17,6 +18,7 @@ import {
   type ProductBlockOptions,
 } from "./services/productBlock";
 import { type CreateDialogOptions, reserveStorefront } from "./storefront";
+import type { OpenedSearchParams } from "./types/searchAnalytics";
 
 export type { CreateDialogOptions, TrackingOwner } from "./storefront";
 export type {
@@ -44,6 +46,8 @@ export interface DialogClient {
   createSearchController(
     options: ClientSearchOptions,
   ): Promise<SearchController>;
+  /** Legacy Search signal for adapters opening before their controller loads. */
+  trackOpenedSearch?(params: OpenedSearchParams): void;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -77,6 +81,8 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
 
   return {
     ...client,
+    trackOpenedSearch: (params) =>
+      searchClient(reservation.page).trackOpenedSearch(params),
     productBlock: createBlockClient(reservation.page),
     mountProductBlock,
     loadAssistant,

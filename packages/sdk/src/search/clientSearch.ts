@@ -20,13 +20,13 @@ export interface ClientSearchOptions
   signal?: AbortSignal;
 }
 
-const searchClient = (
+export const searchClient = (
   { apiKey, currency }: Readonly<PageOptions>,
   {
     trackOpenedSearch,
     trackViewSearchResults,
     trackSelectSearchResult,
-  }: ClientSearchOptions["analytics"],
+  }: Partial<SearchControllerAnalytics> = {},
 ): SearchClient => {
   const send = (type: DialogEvents, payload: DialogEvent["payload"]): void => {
     const bridge = pageBridge();

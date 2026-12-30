@@ -1,6 +1,7 @@
 import type { DialogClient } from "../createDialog";
 import { searchIndexName } from "../services/search";
 import { SearchStatus } from "../types/searchController";
+import { trackSearchOpen } from "../utils/searchOpen";
 import type { createSearchController } from "./createSearchController";
 import type { createSearchDraft } from "./createSearchDraft";
 import { createListeners } from "./listeners";
@@ -8,14 +9,19 @@ import {
   type SearchClient,
   searchControllerOptions,
 } from "./searchControllerOptions";
-import { nextSearchState, searchStateChange } from "./searchState";
+import {
+  nextSearchState,
+  readIndexState,
+  searchStateChange,
+} from "./searchState";
 import type {
   SearchController,
   SearchControllerOptions,
   SearchSnapshot,
 } from "./types";
 
-type Lightweight = Pick<DialogClient, "createSearchController">;
+type Lightweight = Pick<DialogClient, "createSearchController"> &
+  Partial<Pick<DialogClient, "track" | "trackOpenedSearch">>;
 type BindingOptions = Omit<SearchControllerOptions, "apiKey" | "analytics"> & {
   client: SearchClient | Lightweight;
   surface?: SearchControllerOptions["analytics"]["surface"];
@@ -60,8 +66,7 @@ export const createSearchBinding = (
   let current: SearchController | undefined;
   let loading: AbortController | undefined;
   let disposed = false;
-  let opened = false;
-  let pendingSearch: "auto" | "submit" | undefined;
+  let pendingSearch: "open" | "auto" | "submit" | undefined;
   let closed = false;
   let edited = false;
 
@@ -70,20 +75,31 @@ export const createSearchBinding = (
     listeners.notify(snapshot);
   };
 
+  const restoreInput = (ready: SearchController) => {
+    if (!edited) return "none";
+    const change = searchStateChange(
+      ready.getSnapshot().searchState,
+      snapshot.searchState,
+      index,
+    );
+    ready.setSearchState(snapshot.searchState);
+
+    return change;
+  };
+
   const applyPending = (ready: SearchController) => {
     if (closed) ready.close();
-    if (edited) {
-      const change = searchStateChange(
-        ready.getSnapshot().searchState,
-        snapshot.searchState,
-        index,
-      );
-      ready.setSearchState(snapshot.searchState);
-      // A filter/page change already sent. Returning to the initial query sent nothing.
-      if (change === "other") return;
-      if (change === "none" && pendingSearch === "auto") return ready.search();
-    }
-    if (pendingSearch === "submit") ready.search();
+    const change = restoreInput(ready);
+    // Filters and pages already sent. Only an explicit submit overrides a debounced edit.
+    if (change === "other") return;
+    if (pendingSearch === "submit") return ready.search();
+    if (change === "query") return;
+    if (pendingSearch === "auto") return ready.search();
+    if (
+      pendingSearch === "open" &&
+      readIndexState(ready.getSnapshot().searchState, index).query === ""
+    )
+      ready.search();
   };
 
   const start = () => {
@@ -100,7 +116,6 @@ export const createSearchBinding = (
           if (disposed) return ready.dispose();
           current = ready;
           applyPending(ready);
-          if (opened) ready.open();
           ready.subscribe(publish);
           publish(ready.getSnapshot());
         },
@@ -134,7 +149,11 @@ export const createSearchBinding = (
     open() {
       if (disposed) return;
       if (current !== undefined) return current.open();
-      opened = true;
+      // Only the request can wait. The tracker needs consent and context at the action.
+      pendingSearch ??= "open";
+      if (client.track !== undefined) {
+        trackSearchOpen(surface, client, client.track);
+      }
     },
     search() {
       if (disposed) return;
@@ -145,7 +164,7 @@ export const createSearchBinding = (
       if (disposed) return;
       if (current !== undefined) return current.close();
       closed = true;
-      opened = edited = false;
+      edited = false;
       pendingSearch = undefined;
       publish({
         ...snapshot,
