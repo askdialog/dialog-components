@@ -13,7 +13,7 @@ export interface RecreatableController extends SearchController {
 
 /**
  * A controller whose identity survives StrictMode's effect replay: `dispose`
- * drops the current instance, `revive` lets the next call create a new one,
+ * drops a started instance, `revive` lets the next call create a new one,
  * and the subscribers (connectors, `useSyncExternalStore`) follow it.
  */
 export const createRecreatableController = (
@@ -22,6 +22,7 @@ export const createRecreatableController = (
   const listeners = new Set<(snapshot: SearchSnapshot) => void>();
   let current: Binding | undefined;
   let disposed = false;
+  let awaitingStart = false;
   // Kept after disposal, which leaves no instance to read.
   let lastSnapshot: SearchSnapshot | undefined;
 
@@ -43,6 +44,11 @@ export const createRecreatableController = (
     }
 
     return current;
+  };
+
+  const release = (): void => {
+    current?.dispose();
+    current = undefined;
   };
 
   const controller: RecreatableController = {
@@ -73,14 +79,19 @@ export const createRecreatableController = (
     createDraft: () => createSearchDraft(controller),
     dispose() {
       disposed = true;
-      current?.dispose();
-      current = undefined;
+      if (!awaitingStart) release();
     },
     revive() {
       disposed = false;
       const binding = get();
-      // Strict Mode can tear down the first mount before it consumes the visitor.
-      if (binding.start !== undefined) queueMicrotask(() => binding.start?.());
+      if (binding.start === undefined || awaitingStart) return;
+      // Strict Mode synchronously revives the same mount. Keep its opening until startup.
+      awaitingStart = true;
+      queueMicrotask(() => {
+        awaitingStart = false;
+        if (disposed) release();
+        else binding.start?.();
+      });
     },
   };
 

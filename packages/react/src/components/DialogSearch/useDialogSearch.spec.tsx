@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, type FC, StrictMode } from "react";
+import { act, type FC, StrictMode, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -182,6 +182,34 @@ describe("useDialogSearch", () => {
     );
     expect(latest.state.context.businessRanking).toBe("best_sellers");
     expect(latest.state.context.texts.productsLabel).toBe("Produits");
+  });
+
+  it("records one startup opening across StrictMode effect replay", async () => {
+    const track = vi.fn();
+    const createSearchController = vi.fn(() => new Promise(() => {}));
+    const client = {
+      track,
+      createSearchController,
+    } as unknown as UseDialogSearchOptions["client"];
+    const Page = () => {
+      const { controller } = useDialogSearch({
+        client,
+        language: "fr",
+        country: "BE",
+      });
+      useEffect(() => controller.open(), [controller]);
+      return null;
+    };
+
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Page />
+        </StrictMode>,
+      );
+    });
+    expect(track).toHaveBeenCalledOnce();
+    expect(createSearchController).toHaveBeenCalledOnce();
   });
 
   it("keeps the same controller, searching and notifying, after StrictMode replays its effects", async () => {
