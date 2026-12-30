@@ -9,10 +9,10 @@ import type { SearchController } from "../search/types";
 const factories = { createSearchController, createSearchDraft };
 const index = "products_fr_be";
 
-const setup = (query = "") => {
+const setup = (query = "", native = true) => {
   const load = Promise.withResolvers<SearchController>();
   const client = {
-    track: vi.fn(),
+    track: native ? vi.fn() : undefined,
     trackOpenedSearch: vi.fn(),
     createSearchController: vi.fn<DialogClient["createSearchController"]>(
       () => load.promise,
@@ -68,6 +68,8 @@ it("records the opening before consent can change and only sends the request on 
   const { binding, client, ready, load, transport } = setup();
   binding.start?.();
   binding.open();
+  binding.open();
+  expect(client.track).toHaveBeenCalledOnce();
   expect(client.track).toHaveBeenCalledWith("dialog_component_open", {
     feature: "search",
     component: "search_page",
@@ -85,13 +87,17 @@ it("records the opening before consent can change and only sends the request on 
   binding.dispose();
 });
 
-it("does not submit a prefilled query when opened before loading", async () => {
-  const { binding, client, ready, load, transport } = setup("coat");
+it("keeps a legacy-only callback without submitting a prefilled query", async () => {
+  const { binding, client, ready, load, transport } = setup("coat", false);
   binding.start?.();
   binding.open();
   load.resolve(ready);
   await load.promise;
   expect(transport).not.toHaveBeenCalled();
+  expect(client.trackOpenedSearch).toHaveBeenCalledWith({
+    surface: "search_page",
+    search_type: "lexical",
+  });
   expect(client.trackOpenedSearch).toHaveBeenCalledOnce();
   binding.dispose();
 });

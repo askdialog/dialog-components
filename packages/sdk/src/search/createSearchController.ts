@@ -103,14 +103,26 @@ export function createSearchController(
     void runner.run(readIndexState(snapshot.searchState, indexName));
   };
 
+  const resumeOpen = (): void => {
+    if (disposed) return;
+    loadConfig();
+    const { status } = snapshot.results;
+    const waiting =
+      status !== SearchStatus.IDLE && status !== SearchStatus.ERROR;
+    const query = readIndexState(snapshot.searchState, indexName).query;
+    if (waiting || debounceTimer !== undefined || query !== "") {
+      return;
+    }
+    send();
+  };
+
   const controller: SearchController = {
+    resumeOpen,
     getSnapshot: () => snapshot,
     subscribe: listeners.subscribe,
 
     setSearchState(updater) {
-      if (disposed) {
-        return;
-      }
+      if (disposed) return;
       const { searchState, change } = nextSearchState(
         snapshot.searchState,
         updater,
@@ -133,33 +145,19 @@ export function createSearchController(
     },
 
     search() {
-      if (disposed) {
-        return;
-      }
+      if (disposed) return;
       cancel();
       send();
     },
 
     open() {
-      if (disposed) {
-        return;
-      }
+      if (disposed) return;
       hitTracking.open();
-      loadConfig();
-      const { status } = snapshot.results;
-      const waiting =
-        status !== SearchStatus.IDLE && status !== SearchStatus.ERROR;
-      const query = readIndexState(snapshot.searchState, indexName).query;
-      if (waiting || debounceTimer !== undefined || query !== "") {
-        return;
-      }
-      send();
+      resumeOpen();
     },
 
     close() {
-      if (disposed) {
-        return;
-      }
+      if (disposed) return;
       cancel();
       runner.stop();
       hitTracking.close();

@@ -32,13 +32,13 @@ export const searchLocation = (
 export const trackSearchOpen = (
   surface: SearchSurface,
   analytics: Pick<SearchControllerAnalytics, "trackOpenedSearch">,
-  track: (event: typeof COMPONENT_OPEN, location: SearchLocation) => void,
+  track?: (event: typeof COMPONENT_OPEN, location: SearchLocation) => void,
 ): void => {
-  const location = searchLocation(surface);
+  const location = track === undefined ? undefined : searchLocation(surface);
   analytics.trackOpenedSearch?.({
     surface,
     search_type: "lexical",
     ...(location === undefined ? {} : { catalogue_tracked: true }),
   });
-  if (location !== undefined) track(COMPONENT_OPEN, location);
+  if (location !== undefined) track?.(COMPONENT_OPEN, location);
 };

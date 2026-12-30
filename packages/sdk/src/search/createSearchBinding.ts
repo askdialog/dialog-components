@@ -66,7 +66,8 @@ export const createSearchBinding = (
   let current: SearchController | undefined;
   let loading: AbortController | undefined;
   let disposed = false;
-  let pendingSearch: "open" | "auto" | "submit" | undefined;
+  let opened = false;
+  let pendingSearch: "auto" | "submit" | undefined;
   let closed = false;
   let edited = false;
 
@@ -75,29 +76,30 @@ export const createSearchBinding = (
     listeners.notify(snapshot);
   };
 
-  const restoreInput = (ready: SearchController) => {
-    if (!edited) return "none";
-    const change = searchStateChange(
-      ready.getSnapshot().searchState,
-      snapshot.searchState,
-      index,
-    );
-    ready.setSearchState(snapshot.searchState);
-
-    return change;
-  };
-
   const applyPending = (ready: SearchController) => {
     if (closed) ready.close();
-    const change = restoreInput(ready);
-    // Filters and pages already sent. Only an explicit submit overrides a debounced edit.
-    if (change === "other") return;
-    if (pendingSearch === "submit") return ready.search();
-    if (change === "query") return;
-    if (pendingSearch === "auto") return ready.search();
+    if (edited) {
+      const change = searchStateChange(
+        ready.getSnapshot().searchState,
+        snapshot.searchState,
+        index,
+      );
+      ready.setSearchState(snapshot.searchState);
+      // A filter/page change already sent. Returning to the initial query sent nothing.
+      if (change === "other") return;
+      if (change === "none" && pendingSearch === "auto") return ready.search();
+    }
+    if (pendingSearch === "submit") ready.search();
+  };
+
+  const resumeOpen = (ready: SearchController) => {
+    if (!opened) return;
+    if (ready.resumeOpen !== undefined) return ready.resumeOpen();
+    // SDK 3.25–3.26 can only open and track together. Never replay a past action.
+    const { searchState } = ready.getSnapshot();
     if (
-      pendingSearch === "open" &&
-      readIndexState(ready.getSnapshot().searchState, index).query === ""
+      pendingSearch === undefined &&
+      readIndexState(searchState, index).query === ""
     )
       ready.search();
   };
@@ -116,6 +118,7 @@ export const createSearchBinding = (
           if (disposed) return ready.dispose();
           current = ready;
           applyPending(ready);
+          resumeOpen(ready);
           ready.subscribe(publish);
           publish(ready.getSnapshot());
         },
@@ -150,10 +153,9 @@ export const createSearchBinding = (
       if (disposed) return;
       if (current !== undefined) return current.open();
       // Only the request can wait. The tracker needs consent and context at the action.
-      pendingSearch ??= "open";
-      if (client.track !== undefined) {
-        trackSearchOpen(surface, client, client.track);
-      }
+      if (opened) return;
+      opened = true;
+      trackSearchOpen(surface, client, client.track);
     },
     search() {
       if (disposed) return;
@@ -164,6 +166,7 @@ export const createSearchBinding = (
       if (disposed) return;
       if (current !== undefined) return current.close();
       closed = true;
+      opened = false;
       edited = false;
       pendingSearch = undefined;
       publish({
