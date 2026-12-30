@@ -1,5 +1,6 @@
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
+import { type BlockClient, createBlockClient } from "./services/blockClient";
 import { startDialogEventBridge } from "./events/bridge";
 import {
   type ClientSearchOptions,
@@ -47,6 +48,8 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Headless product questions for custom renderers. Inactive clients have no block. */
+  readonly productBlock: BlockClient | undefined;
   /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
   loadAssistant(options?: LoadAssistantOptions): Promise<void>;
   /** Replace the block on this target without changing the page product. */
@@ -98,6 +101,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
     loadClientSearch(page, search);
   if (page === undefined) {
     return {
+      productBlock: undefined,
       consent: () => undefined,
       track: () => undefined,
       setCurrentProduct: () => undefined,
@@ -113,6 +117,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
 
   return {
     ...client,
+    productBlock: createBlockClient(page),
     mountProductBlock,
     loadAssistant,
     createSearchController,
