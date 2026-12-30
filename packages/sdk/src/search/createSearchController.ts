@@ -16,6 +16,8 @@ import {
   SearchState,
 } from "./types";
 
+export type BoundController = SearchController & { resumeOpen?(): void };
+
 const IDLE: SearchResults = { status: SearchStatus.IDLE };
 
 /** Hold the search state, the results and the context; send a request on each change. */
@@ -116,7 +118,7 @@ export function createSearchController(
     send();
   };
 
-  const controller: SearchController = {
+  const controller: BoundController = {
     resumeOpen,
     getSnapshot: () => snapshot,
     subscribe: listeners.subscribe,

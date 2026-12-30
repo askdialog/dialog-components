@@ -2,7 +2,10 @@ import type { DialogClient } from "../createDialog";
 import { searchIndexName } from "../services/search";
 import { SearchStatus } from "../types/searchController";
 import { trackSearchOpen } from "../utils/searchOpen";
-import type { createSearchController } from "./createSearchController";
+import type {
+  BoundController,
+  createSearchController,
+} from "./createSearchController";
 import type { createSearchDraft } from "./createSearchDraft";
 import { createListeners } from "./listeners";
 import {
@@ -92,16 +95,13 @@ export const createSearchBinding = (
     if (pendingSearch === "submit") ready.search();
   };
 
-  const resumeOpen = (ready: SearchController) => {
+  const resumeOpen = (ready: BoundController) => {
     if (!opened) return;
     if (ready.resumeOpen !== undefined) return ready.resumeOpen();
     // SDK 3.25–3.26 can only open and track together. Never replay a past action.
+    if (pendingSearch !== undefined) return;
     const { searchState } = ready.getSnapshot();
-    if (
-      pendingSearch === undefined &&
-      readIndexState(searchState, index).query === ""
-    )
-      ready.search();
+    if (readIndexState(searchState, index).query === "") ready.search();
   };
 
   const start = () => {

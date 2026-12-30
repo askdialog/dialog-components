@@ -166,15 +166,16 @@ export interface SearchController {
   search(): void;
   /** Emit the search opened signal; with no query, run the empty-query search. */
   open(): void;
-  /** @internal Finish an opening already recorded by a deferred binding. */
-  resumeOpen?(): void;
   /** Cancel requests, flush qualified impressions and return to idle with no query. */
   close(): void;
   /** Track impressions for the element rendering `results.products.hits[index]`. */
   observeHit(element: Element, index: number): void;
   /** Track the view of the element rendering the no-results state, reported as an empty list. */
   observeEmptyState(element: Element): void;
-  /** Record the impression and selection. Call `preventDefault()` if `navigate` ran (true). */
+  /**
+   * Record the impression and selection of `results.products.hits[index]`.
+   * Returns true when `navigate` ran; call `preventDefault()` then.
+   */
   selectHit(index: number, options?: HitSelectionOptions): boolean;
   /** The hit's `_display.url` resolved under `storefrontRoot`; undefined when unsafe or off the storefront. */
   productUrl(hit: SearchProductHit): string | undefined;
