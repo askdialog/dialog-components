@@ -752,7 +752,7 @@ trackDialogEvent(FLOW_STEP_VIEW, {
 | | `HANDOFF_FAIL` | same, plus `fail_reason` |
 | Tracker diagnostic | `CONSENT_QUEUE_FILL` | `dropped_count` |
 
-**Disabled by default.** The tracker reserves `dialog_consent_queue_fill` for one native report after grant when the pending queue reached 50 eligible events. Its occurrence time is the time of the 50th event. The count includes only subsequent drops from this queue and can be zero. The report carries the store origin and host without shopper identifiers or content. Refusal discards it. It bypasses `trackDialogEvent`, the UI layer and PostHog, so it cannot measure overflow in separate legacy queues.
+The tracker reserves `dialog_consent_queue_fill` for one native report after grant when the pending queue reached 50 eligible events. Its occurrence time is the time of the 50th event. The count includes only subsequent drops from this queue and can be zero. The tracker sends the store origin and host without a visitor ID, session ID or shopper content. The collector adds the usual reception time, user agent, truncated IP address and, when supplied, the store API key and resolved organization slug. Refusal discards it. It bypasses `trackDialogEvent`, the UI layer and PostHog, so it cannot measure overflow in separate legacy queues.
 
 ¹ A view counts once the element is at least half visible for one continuous second: track it with `createImpressionTracker` from `@askdialog/dialog-sdk/impressions`.
 

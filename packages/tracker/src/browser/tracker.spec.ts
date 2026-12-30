@@ -135,14 +135,16 @@ it.each([0, 49, 50, 51, 100])(
     const { dialog_session_id } = await identifiers();
     expect(dialog_session_id).toBeDefined();
     await vi.runAllTimersAsync();
-    expect(requests.flat()).toMatchObject(expected.slice(0, 50));
+    const fillType = "com.dialog.storefront.dialog_consent_queue_fill";
+    const actions = requests.flat().filter((event) => event.type !== fillType);
+    expect(actions).toMatchObject(expected.slice(0, 50));
     const context = {
       page_location: original,
       page_view_id,
       dialog_visitor_id: "accepted",
       dialog_session_id,
     };
-    for (const event of requests.flat()) {
+    for (const event of actions) {
       expect(event.data.context).toMatchObject(context);
     }
   },
