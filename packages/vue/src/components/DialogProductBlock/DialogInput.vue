@@ -13,6 +13,7 @@
 
       <button
         id="send-message-button-ai-input"
+        type="button"
         class="dialog-input-submit"
         :disabled="!inputValue.trim()"
         @click="handleSubmitQuestion"
@@ -40,7 +41,7 @@ import { getInputMessages } from "./inputMessages";
 interface Props {
   /** The enclosing product block owns the component view when embedded. */
   embedded?: boolean;
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "theme" | "sendProductMessage">;
   /** @deprecated Ignored: the input always shows the fixed AI text. */
   placeholder?: string;
   productId: string;
@@ -84,7 +85,10 @@ const handleSubmitQuestion = () => {
   max-height: 50px;
   padding: 16px 20px;
   border: 1px solid #d9d9d9;
-  border-radius: var(--dialog-theme-cta-border-type, 24px);
+  border-radius: var(
+    --dialog-theme-cta-border-type,
+    var(--dialog-block-cta-border-type, 24px)
+  );
   background: #ffffff;
   display: flex;
   align-items: center;
@@ -115,7 +119,10 @@ const handleSubmitQuestion = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--dialog-theme-primary-color);
+  background-color: var(
+    --dialog-theme-primary-color,
+    var(--dialog-block-primary-color)
+  );
   position: absolute;
   cursor: pointer;
   top: calc(50% - 20px);
@@ -130,7 +137,10 @@ const handleSubmitQuestion = () => {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
-  font-family: var(--dialog-theme-font-family);
-  color: var(--dialog-theme-description-color, #6b6b6b);
+  font-family: var(--dialog-theme-font-family, var(--dialog-block-font-family));
+  color: var(
+    --dialog-theme-description-color,
+    var(--dialog-block-description-color, #6b6b6b)
+  );
 }
 </style>

@@ -15,15 +15,26 @@ import { DialogAskSomethingElse } from "./DialogAskSomethingElse";
 import { DialogBlockHeader } from "./DialogBlockHeader";
 import { DialogBlockSuggestionsContainer } from "./DialogBlockSuggestionsContainer";
 import { DialogInput } from "./DialogInput";
-import { ThemeProvider } from "./ThemeProvider";
+import {
+  blockStyle,
+  requestQuestions,
+  shownQuestions,
+} from "@askdialog/dialog-sdk/product-block";
+
 import "./DialogProductBlock.css";
 
-// Shown when the route does not say how many questions the organization shows.
-const DEFAULT_SHOWN_COUNT = 2;
-const PANEL_QUESTIONS_LIMIT = 5;
+// Keep declarations consumable with SDK peers that predate createDialog.
+type BlockClient = Pick<
+  Dialog,
+  | "locale"
+  | "theme"
+  | "getSuggestions"
+  | "sendProductMessage"
+  | "openAssistantWithSuggestions"
+>;
 
 interface DialogProductBlockProps {
-  client: Dialog;
+  client: Dialog | { readonly productBlock: BlockClient | undefined };
   productId: string;
   productTitle: string;
   selectedVariantId?: string;
@@ -32,22 +43,31 @@ interface DialogProductBlockProps {
 }
 
 export const DialogProductBlock: FC<DialogProductBlockProps> = ({
-  client,
+  client: source,
   productId,
   productTitle,
   selectedVariantId,
   enableInput = false,
 }) => {
+  const client = "getSuggestions" in source ? source : source.productBlock;
   const componentRef = useComponentView(
     DialogEventFeature.Assistant,
     DialogEventComponent.ProductBlock,
   );
-  const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(true);
-  const [suggestionData, setSuggestionData] = useState<Suggestion | undefined>(
-    undefined,
+  const locale = client?.locale;
+  const request = useMemo(
+    () => client && { client, productId, locale },
+    [client, productId, locale],
   );
+  const [loaded, setLoaded] = useState<{
+    request: typeof request;
+    data?: Suggestion;
+  }>();
+  const isFetchingSuggestions = loaded?.request !== request;
+  const suggestionData = isFetchingSuggestions ? undefined : loaded?.data;
 
   useEffect(() => {
+    if (!client) return;
     registerDialogInstallation({
       method: "react",
       version:
@@ -56,102 +76,66 @@ export const DialogProductBlock: FC<DialogProductBlockProps> = ({
           : __DIALOG_REACT_VERSION__,
     });
     addAuditCapability("pdp-block");
-  }, []);
+  }, [client]);
 
-  const assistantName = useMemo(
-    () => (isFetchingSuggestions ? "" : suggestionData?.assistantName),
-    [suggestionData, isFetchingSuggestions],
-  );
-  const description = useMemo(
-    () => (isFetchingSuggestions ? "" : suggestionData?.description),
-    [suggestionData, isFetchingSuggestions],
-  );
-  // The first questions in the order received: the route draws them at random.
-  // The organization's count, never more than the questions received.
   const blockQuestions = useMemo(
-    () =>
-      suggestionData?.questions?.slice(
-        0,
-        suggestionData.shownCount ?? DEFAULT_SHOWN_COUNT,
-      ),
+    () => shownQuestions(suggestionData),
     [suggestionData],
   );
-  const inputPlaceholder = useMemo(
-    () => (isFetchingSuggestions ? "" : suggestionData?.inputPlaceholder),
-    [suggestionData, isFetchingSuggestions],
-  );
-
-  const direction = useMemo(
-    () =>
-      resolveTextDirection(client.getLocalizationInformations()?.languageCode),
-    [client],
-  );
-
   useEffect(() => {
-    let isActive = true;
-    const handleFetchingSuggestions = async (): Promise<void> => {
-      setIsFetchingSuggestions(true);
-      setSuggestionData(undefined);
-      try {
-        const suggestion = await client.getSuggestions(productId, {
-          limit: PANEL_QUESTIONS_LIMIT,
-        });
-        if (isActive) {
-          setSuggestionData(suggestion);
-        }
-      } catch (error) {
-        console.error("error", error);
-      } finally {
-        if (isActive) {
-          setIsFetchingSuggestions(false);
-        }
-      }
-    };
+    if (!request) return;
+    return requestQuestions(request.client, request.productId, (data) => {
+      setLoaded({ request, data });
+    });
+  }, [request]);
 
-    handleFetchingSuggestions();
-    return () => {
-      isActive = false;
-    };
-  }, [client, productId]);
+  if (!client) return null;
+  const direction = resolveTextDirection(locale);
+  const assistantName = isFetchingSuggestions
+    ? ""
+    : suggestionData?.assistantName;
+  const description = isFetchingSuggestions ? "" : suggestionData?.description;
+  const inputPlaceholder = isFetchingSuggestions
+    ? ""
+    : suggestionData?.inputPlaceholder;
 
   return (
-    <ThemeProvider theme={client.theme}>
-      <div
-        ref={componentRef}
-        id="dialog-instant"
-        className="dialog-block-container"
-        dir={direction}
-      >
-        <DialogBlockHeader title={assistantName} description={description} />
-        <DialogBlockSuggestionsContainer
+    <div
+      ref={componentRef}
+      style={blockStyle(client.theme)}
+      id="dialog-instant"
+      className="dialog-block-container"
+      dir={direction}
+    >
+      <DialogBlockHeader title={assistantName} description={description} />
+      <DialogBlockSuggestionsContainer
+        client={client}
+        questions={blockQuestions}
+        recommendationId={suggestionData?.recommendationId}
+        isLoading={isFetchingSuggestions}
+        productId={productId}
+        productTitle={productTitle}
+        selectedVariantId={selectedVariantId}
+      />
+      {enableInput ? (
+        <DialogInput
+          embedded
           client={client}
-          questions={blockQuestions}
-          recommendationId={suggestionData?.recommendationId}
-          isLoading={isFetchingSuggestions}
+          placeholder={inputPlaceholder}
           productId={productId}
           productTitle={productTitle}
           selectedVariantId={selectedVariantId}
         />
-        {enableInput ? (
-          <DialogInput
-            embedded
-            client={client}
-            placeholder={inputPlaceholder}
-            productId={productId}
-            productTitle={productTitle}
-            selectedVariantId={selectedVariantId}
-          />
-        ) : (
-          <DialogAskSomethingElse
-            client={client}
-            questions={suggestionData?.questions}
-            disabled={isFetchingSuggestions}
-            productId={productId}
-            productTitle={productTitle}
-            selectedVariantId={selectedVariantId}
-          />
-        )}
-      </div>
-    </ThemeProvider>
+      ) : (
+        <DialogAskSomethingElse
+          client={client}
+          questions={suggestionData?.questions}
+          disabled={isFetchingSuggestions}
+          productId={productId}
+          productTitle={productTitle}
+          selectedVariantId={selectedVariantId}
+        />
+      )}
+    </div>
   );
 };

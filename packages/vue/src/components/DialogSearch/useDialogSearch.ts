@@ -1,5 +1,7 @@
+import type * as SDK from "@askdialog/dialog-sdk";
 import {
   createSearchController,
+  createSearchDraft,
   registerDialogInstallation,
   type Dialog,
   type SearchController,
@@ -8,11 +10,19 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import { createSearchBinding } from "@askdialog/dialog-sdk/search";
 import { onMounted, onUnmounted, shallowRef, type ShallowRef } from "vue";
+
+// Older supported peers only export the Dialog constructor.
+type LightweightClient = typeof SDK extends {
+  createDialog(...args: never[]): infer Client;
+}
+  ? Client
+  : never;
 
 export interface UseDialogSearchOptions
   extends Omit<SearchControllerOptions, "apiKey" | "analytics"> {
-  client: Dialog;
+  client: Dialog | LightweightClient;
   /** UI surface used in search analytics. */
   surface?: SearchSurface;
 }
@@ -31,24 +41,9 @@ export interface DialogSearch {
 export const useDialogSearch = (
   options: UseDialogSearchOptions,
 ): DialogSearch => {
-  const { client, surface = "search_page", mode, transport, ...rest } = options;
-  const controller = createSearchController({
-    mode,
-    transport:
-      transport ??
-      (mode === "ai"
-        ? undefined
-        : (request, requestOptions) => client.search(request, requestOptions)),
-    // The controller loads the merchant's business ranking at the first open or search.
-    apiKey: client.apiKey,
-    analytics: {
-      surface,
-      trackViewSearchResults: (params) => client.trackViewSearchResults(params),
-      trackSelectSearchResult: (params) =>
-        client.trackSelectSearchResult(params),
-      trackOpenedSearch: (params) => client.trackOpenedSearch(params),
-    },
-    ...rest,
+  const controller = createSearchBinding(options, {
+    createSearchController,
+    createSearchDraft,
   });
 
   const state = shallowRef(controller.getSnapshot());
@@ -57,6 +52,7 @@ export const useDialogSearch = (
   });
 
   onMounted(() => {
+    controller.start?.();
     registerDialogInstallation({
       method: "vue",
       version:
@@ -71,5 +67,7 @@ export const useDialogSearch = (
     controller.dispose();
   });
 
-  return { controller, state, theme: client.theme };
+  const theme = "theme" in options.client ? options.client.theme : {};
+
+  return { controller, state, theme };
 };

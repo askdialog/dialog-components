@@ -4,7 +4,7 @@ import { getInputMessages } from "./inputMessages";
 import "./DialogAskSomethingElse.css";
 
 interface DialogAskSomethingElseProps {
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "openAssistantWithSuggestions">;
   questions: Suggestion["questions"] | undefined;
   disabled: boolean;
   productId: string;

@@ -5,7 +5,7 @@ import { DialogBlockSuggestionsSkeleton } from "./DialogBlockSuggestionsSkeleton
 import "./DialogBlockSuggestionsContainer.css";
 
 interface DialogBlockSuggestionsContainerProps {
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "theme" | "sendProductMessage">;
   questions: Suggestion["questions"] | undefined;
   recommendationId: Suggestion["recommendationId"];
   isLoading: boolean;

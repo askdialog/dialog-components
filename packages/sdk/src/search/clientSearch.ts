@@ -5,6 +5,10 @@ import { type DialogEvent, DialogEvents } from "../types/events";
 import type { SearchControllerAnalytics } from "../types/searchController";
 import { raceAbort } from "../utils/raceAbort";
 import { loadController } from "./loadController";
+import {
+  type SearchClient,
+  searchControllerOptions,
+} from "./searchControllerOptions";
 import type { SearchController, SearchControllerOptions } from "./types";
 
 export interface ClientSearchOptions
@@ -16,15 +20,14 @@ export interface ClientSearchOptions
   signal?: AbortSignal;
 }
 
-const searchAnalytics = (
-  apiKey: string,
+const searchClient = (
+  { apiKey, currency }: Readonly<PageOptions>,
   {
-    surface,
     trackOpenedSearch,
     trackViewSearchResults,
     trackSelectSearchResult,
   }: ClientSearchOptions["analytics"],
-): SearchControllerAnalytics => {
+): SearchClient => {
   const send = (type: DialogEvents, payload: DialogEvent["payload"]): void => {
     const bridge = pageBridge();
     if (bridge !== undefined) return bridge.enqueueSdk(type, payload);
@@ -37,7 +40,8 @@ const searchAnalytics = (
   };
 
   return {
-    surface,
+    apiKey,
+    currency,
     trackOpenedSearch:
       trackOpenedSearch ??
       ((params) => send(DialogEvents.TRACK_OPENED_SEARCH, params)),
@@ -61,12 +65,13 @@ export const loadClientSearch = async (
     const { createSearchController } = await raceAbort(loadController, signal);
     if (signal?.aborted === true) throw signal.reason;
 
-    return createSearchController({
-      ...options,
-      apiKey: page.apiKey,
-      currency: options.currency ?? page.currency,
-      analytics: searchAnalytics(page.apiKey, analytics),
-    });
+    return createSearchController(
+      searchControllerOptions({
+        ...options,
+        client: searchClient(page, analytics),
+        surface: analytics.surface,
+      }),
+    );
   } catch (error) {
     options.initialVisitor?.cancel();
     throw error;
