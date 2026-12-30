@@ -4,6 +4,7 @@ import {
 } from "@askdialog/tracker/registry";
 import type { CurrentProduct } from "../types/constructor";
 import { getAssistantRoot } from "./assistantRoot";
+import { conflictsWithInstallation } from "./client";
 
 // Shared by separately bundled SDK clients. Null is an explicit non-product
 // page, so a late constructor cannot restore a previous product.
@@ -35,14 +36,19 @@ export const initialProduct = (
   return declared === undefined ? fallback : (declared ?? undefined);
 };
 
+const productRoot = (page?: ProductPage): HTMLElement | null => {
+  const root = getAssistantRoot();
+  if (root === null || page === undefined) return root;
+
+  return conflictsWithInstallation(page.apiKey, root) ? null : root;
+};
+
 export const pageProductId = (page?: ProductPage): string | undefined => {
   // A platform or an older SDK can also update or clear the mounted product.
-  const root = getAssistantRoot();
+  const root = productRoot(page);
   if (root !== null) return root.dataset.productId;
 
-  const product = page?.[productKey];
-
-  return product?.id;
+  return page === undefined ? undefined : page[productKey]?.id;
 };
 
 export const writeProduct = (
@@ -65,7 +71,7 @@ const declareProduct = (product: CurrentProduct | null): void => {
   const page: ProductPage | undefined = currentPageOptions();
   if (page !== undefined) page[productKey] = product;
 
-  const root = getAssistantRoot();
+  const root = productRoot(page);
   if (root !== null) writeProduct(root, product ?? undefined);
 };
 

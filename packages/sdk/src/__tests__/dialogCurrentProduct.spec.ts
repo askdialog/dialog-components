@@ -92,7 +92,29 @@ it("reports invalid constructor options even when the page already owns the prod
   expect(root()?.dataset.productId).toBe("A");
 });
 
-it("captures the declared product at interaction time without an assistant", () => {
+const mountForeignAssistant = () => {
+  const mounted = document.createElement("div");
+  mounted.id = "dialog-shopify-ai";
+  mounted.dataset.apiKey = "another";
+  mounted.dataset.productId = "X";
+  mounted.dataset.variantId = "1";
+  document.body.append(mounted);
+
+  return mounted;
+};
+
+it("leaves a late assistant from another shop untouched on navigation", () => {
+  const page = createDialog(options);
+  const mounted = mountForeignAssistant();
+  const foreign = { productId: "X", variantId: "1" };
+
+  page.setCurrentProduct("B", "2");
+  expect(mounted.dataset).toMatchObject(foreign);
+  page.clearCurrentProduct();
+  expect(mounted.dataset).toMatchObject(foreign);
+});
+
+it("captures the declared product before and after a foreign assistant mounts", () => {
   const track = vi.fn();
   const layer: unknown[] = [];
   vi.stubGlobal("dialogDataLayer", layer);
@@ -117,13 +139,15 @@ it("captures the declared product at interaction time without an assistant", () 
   assert.isDefined(bridge);
   page.setCurrentProduct("A");
   layer.push(interaction);
+  mountForeignAssistant();
+  layer.push(interaction);
   page.setCurrentProduct("B");
   layer.push(interaction);
   page.clearCurrentProduct();
   layer.push(interaction);
   consent(true);
   bridge.attachPostHog(posthog);
-  const products = ["A", "B", undefined];
+  const products = ["A", "A", "B", undefined];
   expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
     products,
   );
