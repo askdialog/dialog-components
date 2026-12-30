@@ -32,7 +32,7 @@ const hasLegacyTracker = (): boolean => {
 const isKey = (key: unknown): key is string =>
   typeof key === "string" && key.trim() !== "";
 
-const conflictsWithInstallation = (apiKey: string): boolean => {
+export const conflictsWithInstallation = (apiKey: string): boolean => {
   const owners = [
     window.dialog?.instance?.apiKey,
     getAssistantRoot()?.dataset.apiKey,
@@ -60,7 +60,9 @@ export const reserveClientPage = (
   return reservePage(options);
 };
 
-export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
+export const startTracking = (
+  page: Readonly<PageOptions>,
+): Pick<DialogClient, "consent" | "track"> => {
   init({
     apiKey: page.apiKey,
     apiUrl: config.monolithApiUrl,

@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
-import type { DialogClient } from "./createDialog";
+import { retryAssistant } from "./services/assistantLoad";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -75,7 +75,7 @@ const inactiveRequest = (): Promise<never> =>
 export class Dialog {
   public static readonly VERSION = packageJson.version;
 
-  private readonly _client: DialogClient | null;
+  private readonly _client: ReturnType<typeof startTracking> | null;
   private _apiKey: string;
   private _locale: string;
   private _currency: string;
@@ -125,6 +125,7 @@ export class Dialog {
       this._client.consent(true, { source: "declared" });
     }
     if (context.needsMount) this._loadAssistant();
+    else retryAssistant();
 
     startDialogEventBridge(page.apiKey);
     announceSdkEvents();

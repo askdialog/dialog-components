@@ -2,6 +2,12 @@ import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
+import {
+  type LoadAssistantOptions,
+  requestAssistant,
+} from "./services/assistantLoad";
+
+export type { LoadAssistantOptions };
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -25,6 +31,8 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
+  loadAssistant(options?: LoadAssistantOptions): Promise<void>;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -51,12 +59,14 @@ const reserve = (options?: CreateDialogOptions) => {
 /** Start the shared tracker without mounting UI. A refused client stays inert. */
 export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
+  const loadAssistant = (settings?: LoadAssistantOptions) =>
+    requestAssistant(page, settings);
   if (page === undefined) {
-    return { consent: () => undefined, track: () => undefined };
+    return { loadAssistant, consent: () => undefined, track: () => undefined };
   }
 
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return client;
+  return { ...client, loadAssistant };
 };
