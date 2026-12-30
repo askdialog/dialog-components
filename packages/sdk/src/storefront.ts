@@ -1,3 +1,4 @@
+import * as trackerRegistry from "@askdialog/tracker/registry";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
@@ -73,3 +74,11 @@ export const reserveStorefront = (
     },
   };
 };
+
+// An older registry pinned by the host still needs the standalone tracker script.
+const registry: Partial<typeof trackerRegistry> = trackerRegistry;
+
+/** Call after startTracking(apiUrl) so a queued init cannot select the wrong
+ * collector. A false result means the adapter still needs tracker.js. */
+export const watchTrackerCommands = (): boolean =>
+  registry.watchTrackerCommands?.() ?? false;
