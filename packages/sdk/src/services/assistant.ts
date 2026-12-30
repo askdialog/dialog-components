@@ -1,8 +1,13 @@
 import { config } from "../config";
-import { assistantScriptFailed, isAssistantReady } from "./assistantLoad";
+import { assistantScriptFailed } from "./assistantLoad";
 import type { Dialog } from "../Dialog";
 import { EventsHandler } from "../EventsHandler";
-import { ASSISTANT_ROOT_ID, getAssistantRoot } from "./assistantRoot";
+import {
+  ASSISTANT_ROOT_ID,
+  getAssistantRoot,
+  isAssistantReady,
+  rememberRetry,
+} from "./assistantRoot";
 import { resolveUserId } from "./resolveUserId";
 import type { CurrentProduct, DialogConstructor } from "../types/constructor";
 import {
@@ -118,7 +123,13 @@ const injectAssistantScript = (
     script.remove();
     if (isAssistantReady() || root.childNodes.length > 0) return;
     root.remove();
-    assistantScriptFailed(() => loadAssistant(options, attempt + 1));
+    rememberRetry(root, () => {
+      setTimeout(
+        () => injectAssistantScript(root, options, attempt + 1),
+        SCRIPT_DELAY_MS,
+      );
+    });
+    assistantScriptFailed();
   };
   script.onerror = failed;
   script.onload = () => {
@@ -145,7 +156,7 @@ type AssistantOptions = Pick<
   ignoreOneTrustAutoBlock: boolean;
 };
 
-export const loadAssistant = (options: AssistantOptions, attempt = 0): void => {
+export const loadAssistant = (options: AssistantOptions): void => {
   const {
     apiKey,
     userId,
@@ -178,8 +189,5 @@ export const loadAssistant = (options: AssistantOptions, attempt = 0): void => {
     applyAssistantProduct(product);
   }
 
-  setTimeout(
-    () => injectAssistantScript(root, options, attempt),
-    SCRIPT_DELAY_MS,
-  );
+  setTimeout(() => injectAssistantScript(root, options, 0), SCRIPT_DELAY_MS);
 };

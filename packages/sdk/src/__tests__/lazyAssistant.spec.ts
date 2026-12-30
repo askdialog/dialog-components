@@ -97,3 +97,62 @@ it("rejects foreign clients before they mount or access an assistant", async () 
   expect(window.dialog?.instance).toBeUndefined();
   expect(document.scripts).toHaveLength(0);
 });
+
+it.each(["change", "clear"])(
+  "keeps a product %s and language switch on retry",
+  (action) => {
+    const owner = new Dialog({
+      ...settings,
+      product: { id: "A", variantId: "1" },
+    });
+    vi.advanceTimersByTime(50);
+    owner.setCurrentProduct("B", "2");
+    if (action === "clear") owner.clearCurrentProduct();
+    owner.setLocale("de", "AT");
+    document.scripts[0].dispatchEvent(new Event("error"));
+    new Dialog(settings);
+    const dataset = document.getElementById("dialog-shopify-ai")?.dataset;
+    expect(dataset?.productId).toBe(action === "clear" ? undefined : "B");
+    expect(dataset?.variantId).toBe(action === "clear" ? undefined : "2");
+    expect(dataset).toMatchObject({ locale: "de", countryCode: "AT" });
+  },
+);
+
+it("retries under the same owner without claiming a legacy tracker", () => {
+  const tracker = {
+    api: {
+      init: vi.fn(),
+      identifiers: vi.fn(),
+      track: vi.fn(),
+      consent: vi.fn(),
+    },
+  };
+  vi.stubGlobal("__dialogTracker", tracker);
+  const owner = new Dialog({ ...settings, product: { id: "A" } });
+  vi.advanceTimersByTime(50);
+  document.scripts[0].dispatchEvent(new Event("error"));
+  owner.setCurrentProduct("B");
+  new Dialog(settings);
+  vi.advanceTimersByTime(50);
+  expect(document.scripts).toHaveLength(1);
+  expect(window.dialog?.instance).toBe(owner);
+  expect(document.getElementById("dialog-shopify-ai")?.dataset.productId).toBe(
+    "B",
+  );
+  expect(Reflect.get(window, "__dialogTracker")).toBe(tracker);
+  expect(Reflect.has(window, Symbol.for("@askdialog/page/v1"))).toBe(false);
+  owner.track("purchase");
+  expect(tracker.api.track).toHaveBeenCalledOnce();
+});
+
+it("passes an explicit widget consent grant through the same assistant owner", async () => {
+  const attempt = createDialog(settings).loadAssistant({
+    analyticsConsent: "granted",
+  });
+  await vi.dynamicImportSettled();
+  expect(
+    document.getElementById("dialog-shopify-ai")?.dataset.analyticsConsent,
+  ).toBe("granted");
+  ready();
+  await attempt;
+});

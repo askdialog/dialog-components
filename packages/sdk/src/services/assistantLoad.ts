@@ -3,7 +3,11 @@ import {
   type PageOptions,
 } from "@askdialog/tracker/registry";
 import type { DialogConstructor } from "../types/constructor";
-import { getAssistantRoot } from "./assistantRoot";
+import {
+  getAssistantRoot,
+  isAssistantReady,
+  retryAssistant,
+} from "./assistantRoot";
 import { conflictsWithInstallation } from "./client";
 import { loadDialog } from "./loadDialog";
 
@@ -14,7 +18,6 @@ const loadKey = Symbol.for("@askdialog/page/assistant");
 interface AssistantLoad {
   pending?: Promise<void>;
   fail?: (reason: unknown) => void;
-  retry?: () => void;
 }
 
 type Page = Readonly<PageOptions> & { [loadKey]?: AssistantLoad };
@@ -24,39 +27,18 @@ export type LoadAssistantOptions = Pick<
   | "theme"
   | "callbacks"
   | "userId"
+  | "analyticsConsent"
   | "product"
   | "disableAddToCart"
   | "ignoreOneTrustAutoBlock"
 >;
 
-export const isAssistantReady = (): boolean => {
-  const host: Window & { dialogAssistant?: { isReady?: boolean } } = window;
-
-  return host.dialogAssistant?.isReady === true;
-};
-
 const stateOf = (page: Page): AssistantLoad => (page[loadKey] ??= {});
 
-export const assistantScriptFailed = (retry: () => void): void => {
-  const page = currentPageOptions();
-  if (page === undefined || isAssistantReady()) return;
-  const state = stateOf(page);
-  state.retry = retry;
-  state.fail?.(new Error("Dialog: assistant script failed to load."));
-};
-
-export const retryAssistant = (): void => {
+export const assistantScriptFailed = (): void => {
   const page: Page | undefined = currentPageOptions();
   const state = page?.[loadKey];
-  if (
-    state?.retry === undefined ||
-    getAssistantRoot() !== null ||
-    isAssistantReady()
-  )
-    return;
-  const retry = state.retry;
-  state.retry = undefined;
-  retry();
+  state?.fail?.(new Error("Dialog: assistant script failed to load."));
 };
 
 const hasAssistant = (): boolean =>
@@ -80,6 +62,7 @@ const ensureAssistant = async (
   new Dialog({
     theme: options.theme,
     product: options.product,
+    analyticsConsent: options.analyticsConsent,
     userId: options.userId,
     callbacks: options.callbacks,
     disableAddToCart: options.disableAddToCart,

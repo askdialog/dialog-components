@@ -1,6 +1,5 @@
 /* eslint-disable max-lines */
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
-import { retryAssistant } from "./services/assistantLoad";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
 import packageJson from "../package.json";
@@ -44,7 +43,7 @@ import {
   loadAssistant,
   writeAssistantLocale,
 } from "./services/assistant";
-import { getAssistantRoot } from "./services/assistantRoot";
+import { getAssistantRoot, retryAssistant } from "./services/assistantRoot";
 import { loadDialogConfig } from "./services/dialogConfig";
 import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
