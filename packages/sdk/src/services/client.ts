@@ -1,6 +1,7 @@
 import { consent, init } from "@askdialog/tracker";
 import {
   allowsEvent,
+  currentPageOptions,
   type PageOptions,
   reservePage,
 } from "@askdialog/tracker/registry";
@@ -41,23 +42,59 @@ export const conflictsWithInstallation = (
   return owners.some((key) => isKey(key) && key !== apiKey);
 };
 
+// modal.liquid renders before setupModal.js. The SDK also uses this root ID.
+const matchesShopifyEmbed = (
+  apiKey: string,
+  root: HTMLElement | null,
+): boolean => {
+  const host: Window & { DIALOG_VARIABLES?: { apiKey?: string } } = window;
+
+  return (
+    root?.dataset.shopCountryCode !== undefined &&
+    root.dataset.apiKey === apiKey &&
+    host.DIALOG_VARIABLES?.apiKey === apiKey
+  );
+};
+
+const withShopifyDefaults = (
+  options: PageOptions,
+  root: HTMLElement | null,
+): PageOptions => {
+  if (
+    options.platform !== undefined ||
+    !matchesShopifyEmbed(options.apiKey, root)
+  ) {
+    return options;
+  }
+  const page = currentPageOptions();
+  if (page?.platform !== undefined) return options;
+
+  return {
+    ...options,
+    platform: "shopify",
+    pageViews: options.pageViews ?? page?.pageViewSource !== undefined,
+  };
+};
+
 export const reserveClientPage = (
   options: PageOptions,
   mode: "lightweight" | "constructor" = "lightweight",
 ): Readonly<PageOptions> | undefined => {
   if (typeof window === "undefined") return undefined;
-  if (conflictsWithInstallation(options.apiKey)) {
+  const root = getAssistantRoot();
+  if (conflictsWithInstallation(options.apiKey, root)) {
     console.warn(
       "Dialog: Another API key already owns this page. Ignoring initialization.",
     );
 
     return undefined;
   }
+  const settings = withShopifyDefaults(options, root);
   if (mode === "constructor" && isKey(options.apiKey) && hasLegacyTracker()) {
-    return options;
+    return settings;
   }
 
-  return reservePage(options);
+  return reservePage(settings);
 };
 
 export const startTracking = (
