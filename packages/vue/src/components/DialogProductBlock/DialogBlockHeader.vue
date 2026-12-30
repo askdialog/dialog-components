@@ -23,9 +23,15 @@ const props = defineProps<{
 }
 
 .dialog-block-title {
-  color: var(--dialog-theme-title-color, #272727);
-  font-family: var(--dialog-theme-font-family);
-  font-size: var(--dialog-theme-title-font-size);
+  color: var(
+    --dialog-theme-title-color,
+    var(--dialog-block-title-color, #272727)
+  );
+  font-family: var(--dialog-theme-font-family, var(--dialog-block-font-family));
+  font-size: var(
+    --dialog-theme-title-font-size,
+    var(--dialog-block-title-font-size)
+  );
   font-style: normal;
   font-weight: 500;
   line-height: 20px;
@@ -34,9 +40,15 @@ const props = defineProps<{
 }
 
 .dialog-block-description {
-  color: var(--dialog-theme-description-color, #6c6c6c);
-  font-family: var(--dialog-theme-font-family);
-  font-size: var(--dialog-theme-description-font-size);
+  color: var(
+    --dialog-theme-description-color,
+    var(--dialog-block-description-color, #6c6c6c)
+  );
+  font-family: var(--dialog-theme-font-family, var(--dialog-block-font-family));
+  font-size: var(
+    --dialog-theme-description-font-size,
+    var(--dialog-block-description-font-size)
+  );
   font-style: normal;
   font-weight: 500;
   line-height: 20px;

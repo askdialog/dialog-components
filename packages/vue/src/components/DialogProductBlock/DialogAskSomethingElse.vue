@@ -14,7 +14,7 @@ import type { Dialog, Suggestion } from "@askdialog/dialog-sdk";
 import { getInputMessages } from "./inputMessages";
 
 const props = defineProps<{
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "openAssistantWithSuggestions">;
   questions: Suggestion["questions"] | undefined;
   disabled: boolean;
   productId: string;
@@ -41,14 +41,23 @@ const handleClick = () => {
   width: fit-content;
   display: flex;
   align-items: center;
-  font-family: var(--dialog-theme-font-family);
-  font-size: var(--dialog-theme-content-font-size, 14px);
+  font-family: var(--dialog-theme-font-family, var(--dialog-block-font-family));
+  font-size: var(
+    --dialog-theme-content-font-size,
+    var(--dialog-block-content-font-size, 14px)
+  );
   font-weight: 500;
   cursor: pointer;
   border: unset;
-  border-radius: var(--dialog-theme-cta-border-type, 24px);
-  background-color: var(--dialog-theme-primary-color);
-  color: var(--dialog-theme-cta-text-color);
+  border-radius: var(
+    --dialog-theme-cta-border-type,
+    var(--dialog-block-cta-border-type, 24px)
+  );
+  background-color: var(
+    --dialog-theme-primary-color,
+    var(--dialog-block-primary-color)
+  );
+  color: var(--dialog-theme-cta-text-color, var(--dialog-block-cta-text-color));
 }
 
 .dialog-ask-something-else:hover:not(:disabled) {

@@ -12,7 +12,7 @@ import "./DialogInput.css";
 interface DialogInputProps {
   /** The enclosing product block owns the component view when embedded. */
   embedded?: boolean;
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "theme" | "sendProductMessage">;
   /** @deprecated Ignored: the input always shows the fixed AI text. */
   placeholder?: string;
   productId: string;
@@ -75,6 +75,7 @@ export const DialogInput: FC<DialogInputProps> = ({
         />
 
         <button
+          type="button"
           id="send-message-button-ai-input"
           className="dialog-input-submit"
           disabled={!inputValue.trim()}

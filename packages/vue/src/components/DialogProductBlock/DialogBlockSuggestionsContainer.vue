@@ -21,7 +21,7 @@ import DialogBlockSuggestions from "./DialogBlockSuggestions.vue";
 import DialogBlockSuggestionsSkeleton from "./DialogBlockSuggestionsSkeleton.vue";
 
 const props = defineProps<{
-  client: Dialog;
+  client: Pick<Dialog, "locale" | "theme" | "sendProductMessage">;
   questions: Suggestion["questions"] | undefined;
   recommendationId?: Suggestion["recommendationId"];
   isLoading: boolean;
