@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import type { DialogClient } from "../createDialog";
 import { createSearchBinding } from "../search/createSearchBinding";
@@ -11,6 +12,8 @@ const index = "products_fr_be";
 const setup = (query = "") => {
   const load = Promise.withResolvers<SearchController>();
   const client = {
+    track: vi.fn(),
+    trackOpenedSearch: vi.fn(),
     createSearchController: vi.fn<DialogClient["createSearchController"]>(
       () => load.promise,
     ),
@@ -29,6 +32,7 @@ const setup = (query = "") => {
     currency: "EUR",
     analytics: {
       surface: "search_page",
+      trackOpenedSearch: client.trackOpenedSearch,
       trackSelectSearchResult: vi.fn(),
       trackViewSearchResults: vi.fn(),
     },
@@ -60,8 +64,40 @@ it("keeps the latest input visible and submits it once when the client loads", a
   binding.dispose();
 });
 
-it("drops the latest request when closed before loading", async () => {
-  const { binding, ready, load, transport } = setup();
+it("records the opening before consent can change and only sends the request on readiness", async () => {
+  const { binding, client, ready, load, transport } = setup();
+  binding.start?.();
+  binding.open();
+  expect(client.track).toHaveBeenCalledWith("dialog_component_open", {
+    feature: "search",
+    component: "search_page",
+  });
+  expect(client.trackOpenedSearch).toHaveBeenCalledWith({
+    surface: "search_page",
+    search_type: "lexical",
+    catalogue_tracked: true,
+  });
+  expect(transport).not.toHaveBeenCalled();
+  load.resolve(ready);
+  await load.promise;
+  expect(transport).toHaveBeenCalledOnce();
+  expect(client.trackOpenedSearch).toHaveBeenCalledOnce();
+  binding.dispose();
+});
+
+it("does not submit a prefilled query when opened before loading", async () => {
+  const { binding, client, ready, load, transport } = setup("coat");
+  binding.start?.();
+  binding.open();
+  load.resolve(ready);
+  await load.promise;
+  expect(transport).not.toHaveBeenCalled();
+  expect(client.trackOpenedSearch).toHaveBeenCalledOnce();
+  binding.dispose();
+});
+
+it("keeps the opening but cancels the request when closed before loading", async () => {
+  const { binding, client, ready, load, transport } = setup();
   binding.start?.();
   binding.open();
   binding.search();
@@ -69,6 +105,11 @@ it("drops the latest request when closed before loading", async () => {
   load.resolve(ready);
   await load.promise;
   expect(transport).not.toHaveBeenCalled();
+  expect(client.track).toHaveBeenCalledOnce();
+  expect(client.trackOpenedSearch).toHaveBeenCalledOnce();
+  binding.open();
+  expect(transport).toHaveBeenCalledOnce();
+  expect(client.trackOpenedSearch).toHaveBeenCalledTimes(2);
   binding.dispose();
 });
 
