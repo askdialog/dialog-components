@@ -2,6 +2,7 @@ import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
 import { reserveClientPage, startTracking } from "./services/client";
+import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -25,6 +26,10 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Declare the page product on each navigation, even before the assistant loads. */
+  setCurrentProduct(productId: string, variantId?: string): void;
+  /** Call on navigation to a non-product page. */
+  clearCurrentProduct(): void;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -52,11 +57,16 @@ const reserve = (options?: CreateDialogOptions) => {
 export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
   if (page === undefined) {
-    return { consent: () => undefined, track: () => undefined };
+    return {
+      consent: () => undefined,
+      track: () => undefined,
+      setCurrentProduct: () => undefined,
+      clearCurrentProduct: () => undefined,
+    };
   }
 
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return client;
+  return { ...client, setCurrentProduct, clearCurrentProduct };
 };

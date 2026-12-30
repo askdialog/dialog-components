@@ -168,3 +168,25 @@ it("captures the widget market on first read and keeps the original values throu
   expect(posthog.mock.calls[1][2]).toMatchObject(original);
   expect(posthog.mock.calls[2][2]).not.toHaveProperty("page_product_id");
 });
+
+it("captures the declared product at interaction time without an assistant", () => {
+  const page = createDialog(options);
+  const posthog = vi.fn();
+  const bridge = getDialogEventBridge("shop");
+  assert.isDefined(bridge);
+  page.setCurrentProduct("A");
+  layer.push(interaction);
+  page.setCurrentProduct("B");
+  layer.push(interaction);
+  page.clearCurrentProduct();
+  layer.push(interaction);
+  consent(true);
+  bridge.attachPostHog(posthog);
+  const products = ["A", "B", undefined];
+  expect(track.mock.calls.map(([, props]) => props.page_product_id)).toEqual(
+    products,
+  );
+  expect(posthog.mock.calls.map(([, , at]) => at.page_product_id)).toEqual(
+    products,
+  );
+});
