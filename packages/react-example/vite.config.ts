@@ -41,7 +41,7 @@ export default defineConfig({
             },
             {
               find: "@askdialog/dialog-sdk",
-              replacement: resolve(__dirname, "../sdk/src/index.ts"),
+              replacement: resolve(__dirname, "../sdk/src"),
             },
           ],
   },
