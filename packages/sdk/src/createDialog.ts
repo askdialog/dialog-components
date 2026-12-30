@@ -1,13 +1,18 @@
 import type { ConsentOptions, TrackedEventName } from "@askdialog/tracker";
 import type { PageOptions } from "@askdialog/tracker/registry";
 import { startDialogEventBridge } from "./events/bridge";
+import {
+  type ClientSearchOptions,
+  loadClientSearch,
+} from "./search/clientSearch";
+import type { SearchController } from "./search/types";
 import { reserveClientPage, startTracking } from "./services/client";
 import {
   type LoadAssistantOptions,
   requestAssistant,
 } from "./services/assistantLoad";
 
-export type { LoadAssistantOptions };
+export type { LoadAssistantOptions, ClientSearchOptions };
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -33,6 +38,10 @@ export interface CreateDialogOptions
 export interface DialogClient {
   /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
   loadAssistant(options?: LoadAssistantOptions): Promise<void>;
+  /** Load an independent controller. For a direct link, pass initialVisitor from prepareSearchVisitor(query). */
+  createSearchController(
+    options: ClientSearchOptions,
+  ): Promise<SearchController>;
   consent(granted: boolean, options?: ConsentOptions): void;
   track(name: TrackedEventName, params?: Record<string, unknown>): void;
 }
@@ -61,12 +70,19 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
   const loadAssistant = (settings?: LoadAssistantOptions) =>
     requestAssistant(page, settings);
+  const createSearchController = (search: ClientSearchOptions) =>
+    loadClientSearch(page, search);
   if (page === undefined) {
-    return { loadAssistant, consent: () => undefined, track: () => undefined };
+    return {
+      consent: () => undefined,
+      track: () => undefined,
+      createSearchController,
+      loadAssistant,
+    };
   }
 
   const client = startTracking(page);
   startDialogEventBridge(page.apiKey);
 
-  return { ...client, loadAssistant };
+  return { ...client, createSearchController, loadAssistant };
 };

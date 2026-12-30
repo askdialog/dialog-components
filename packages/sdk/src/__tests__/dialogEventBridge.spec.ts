@@ -12,7 +12,8 @@ const layer: unknown[] = [];
 const track = vi.fn();
 const received: string[] = [];
 const capture = (event: Event) => {
-  received.push((event as CustomEvent).detail.payload.productId);
+  const { productId, surface } = (event as CustomEvent).detail.payload;
+  received.push(productId ?? surface);
 };
 let consent: (granted: boolean) => void;
 
@@ -167,4 +168,31 @@ it("captures the widget market on first read and keeps the original values throu
   expect(posthog.mock.calls[0][2]).toMatchObject(first);
   expect(posthog.mock.calls[1][2]).toMatchObject(original);
   expect(posthog.mock.calls[2][2]).not.toHaveProperty("page_product_id");
+});
+
+it("uses the page queue only for Search callbacks the integrator did not supply", async () => {
+  const client = createDialog(options);
+  const trackOpenedSearch = vi.fn();
+  const analytics = { surface: "autocomplete", trackOpenedSearch } as const;
+  const search = {
+    language: "fr",
+    country: "FR",
+    initialSearchState: { products_fr_fr: { query: "coat" } },
+    config: {},
+  };
+  const page = await client.createSearchController({
+    ...search,
+    analytics: { surface: "search_page" },
+  });
+  const bar = await client.createSearchController({ ...search, analytics });
+  page.open();
+  bar.open();
+  page.dispose();
+  bar.dispose();
+  expect(trackOpenedSearch).toHaveBeenCalledOnce();
+  expect(received).toEqual([]);
+  consent(true);
+  getDialogEventBridge("shop")?.attachPostHog(receive);
+  expect(received).toEqual(["search_page"]);
+  expect(layer).toHaveLength(2);
 });
