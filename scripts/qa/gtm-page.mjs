@@ -21,7 +21,7 @@ const sdk = new Script(
 const tracker = new Script(
   readFileSync("packages/tracker/dist/tracker.js", "utf8"),
 );
-const apiKey = "fixture";
+const apiKey = "demo";
 
 export function storefront(t, mode) {
   const page = new JSDOM("", {
@@ -35,11 +35,13 @@ export function storefront(t, mode) {
   const layer = (w.dialogDataLayer = []);
   const events = [];
   const destinations = new Set();
+  const legacy = [];
+  let status = 202;
   w.TextEncoder = TextEncoder;
   w.fetch = async (url, { body }) => {
     destinations.add(new URL(url).pathname);
     events.push(...JSON.parse(body));
-    return { status: 202 };
+    return { status };
   };
 
   function init() {
@@ -52,6 +54,19 @@ export function storefront(t, mode) {
   return {
     w,
     events,
+    legacy,
+    sources: () => events.map((e) => e.source + "/" + e.type.split(".").at(-1)),
+    respond(code) {
+      status = code;
+    },
+    attachPostHog() {
+      w.SDK.getDialogEventBridge(apiKey).attachPostHog((event, properties) =>
+        legacy.push([event, properties.product_question_id]),
+      );
+    },
+    consent(granted) {
+      layer.push(["consent", granted]);
+    },
     sdk(tracking) {
       sdk.runInContext(context);
       return w.SDK.createDialog({ apiKey, tracking });

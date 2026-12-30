@@ -63,10 +63,6 @@ function both(shop, client, event, data) {
   client.track(event, data);
 }
 
-function sources(events) {
-  return events.map((e) => e.source + "/" + e.type.split(".").at(-1));
-}
-
 for (const mode of modes) {
   for (const order of orders) {
     for (const commerce of ["sdk", "gtm"]) {
@@ -89,7 +85,7 @@ for (const mode of modes) {
         both(shop, client, "add_to_cart", cart);
         both(shop, client, "purchase", orderData);
         await shop.flush();
-        assert.deepEqual(sources(shop.events), [
+        assert.deepEqual(shop.sources(), [
           "gtm/page_view",
           "sdk/dialog_product_add",
           commerce + "/add_to_cart",
@@ -124,7 +120,7 @@ test("competing sends cannot fill the pending consent queue", async (t) => {
   assert.deepEqual(shop.events, []);
   shop.gtm(true);
   await shop.flush();
-  assert.deepEqual(sources(shop.events), [
+  assert.deepEqual(shop.sources(), [
     "gtm/page_view",
     "sdk/add_to_cart",
     "gtm/purchase",
