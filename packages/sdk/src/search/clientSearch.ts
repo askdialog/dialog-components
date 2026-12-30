@@ -3,6 +3,7 @@ import { pageBridge } from "../events/bridgeState";
 import { canBufferTracking } from "../services/sdkEvents";
 import { type DialogEvent, DialogEvents } from "../types/events";
 import type { SearchControllerAnalytics } from "../types/searchController";
+import { raceAbort } from "../utils/raceAbort";
 import { loadController } from "./loadController";
 import type { SearchController, SearchControllerOptions } from "./types";
 
@@ -57,9 +58,8 @@ export const loadClientSearch = async (
     if (page === undefined) {
       throw new Error("Dialog: this client is inactive. Check the API key.");
     }
-    signal?.throwIfAborted();
-    const { createSearchController } = await loadController();
-    signal?.throwIfAborted();
+    const { createSearchController } = await raceAbort(loadController, signal);
+    if (signal?.aborted === true) throw signal.reason;
 
     return createSearchController({
       ...options,

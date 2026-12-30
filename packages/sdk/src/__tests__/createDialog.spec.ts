@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reservePage } from "@askdialog/tracker/registry";
 import { createDialog } from "../createDialog";
+import * as loader from "../search/loadController";
 
 const key = { apiKey: "fixture" };
 const api = { init: vi.fn(), consent: vi.fn(), track: vi.fn() };
@@ -154,6 +155,7 @@ it("refuses a Search controller from a conflicting key before attaching routing"
 
 it("cancels a pending direct link when its surface disappears during loading", async () => {
   const client = createDialog(key);
+  vi.spyOn(loader, "loadController").mockReturnValue(new Promise(() => {}));
   const abort = new AbortController();
   const cancel = vi.fn();
   const pending = client.createSearchController({
