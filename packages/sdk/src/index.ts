@@ -1,5 +1,5 @@
 export * from "./createDialog";
-export * from "./Dialog";
+export { Dialog } from "./Dialog";
 export * from "./DialogSearchError";
 export * from "./events";
 export * from "./EventsHandler";
