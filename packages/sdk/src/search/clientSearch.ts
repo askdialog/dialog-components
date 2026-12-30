@@ -1,0 +1,74 @@
+import type { PageOptions } from "@askdialog/tracker/registry";
+import { pageBridge } from "../events/bridgeState";
+import { canBufferTracking } from "../services/sdkEvents";
+import { type DialogEvent, DialogEvents } from "../types/events";
+import type { SearchControllerAnalytics } from "../types/searchController";
+import { loadController } from "./loadController";
+import type { SearchController, SearchControllerOptions } from "./types";
+
+export interface ClientSearchOptions
+  extends Omit<SearchControllerOptions, "apiKey" | "analytics"> {
+  /** Each supplied callback replaces its legacy SDK send. Catalogue events stay automatic. */
+  analytics: Pick<SearchControllerAnalytics, "surface"> &
+    Partial<SearchControllerAnalytics>;
+  /** Cancel setup while Search loads. Once ready, call controller.dispose(). */
+  signal?: AbortSignal;
+}
+
+const searchAnalytics = (
+  apiKey: string,
+  {
+    surface,
+    trackOpenedSearch,
+    trackViewSearchResults,
+    trackSelectSearchResult,
+  }: ClientSearchOptions["analytics"],
+): SearchControllerAnalytics => {
+  const send = (type: DialogEvents, payload: DialogEvent["payload"]): void => {
+    const bridge = pageBridge();
+    if (bridge !== undefined) return bridge.enqueueSdk(type, payload);
+
+    // An older installation can own the widget's queue without a page bridge.
+    const owner = window.dialog?.instance;
+    if (owner?.apiKey === apiKey && canBufferTracking(owner.eventsHandler)) {
+      owner.eventsHandler.emitExternalEvent(type, payload);
+    }
+  };
+
+  return {
+    surface,
+    trackOpenedSearch:
+      trackOpenedSearch ??
+      ((params) => send(DialogEvents.TRACK_OPENED_SEARCH, params)),
+    trackViewSearchResults:
+      trackViewSearchResults ??
+      ((params) => send(DialogEvents.TRACK_VIEW_SEARCH_RESULTS, params)),
+    trackSelectSearchResult:
+      trackSelectSearchResult ??
+      ((params) => send(DialogEvents.TRACK_SELECT_SEARCH_RESULT, params)),
+  };
+};
+
+export const loadClientSearch = async (
+  page: Readonly<PageOptions> | undefined,
+  { signal, analytics, ...options }: ClientSearchOptions,
+): Promise<SearchController> => {
+  try {
+    if (page === undefined) {
+      throw new Error("Dialog: this client is inactive. Check the API key.");
+    }
+    signal?.throwIfAborted();
+    const { createSearchController } = await loadController();
+    signal?.throwIfAborted();
+
+    return createSearchController({
+      ...options,
+      apiKey: page.apiKey,
+      currency: options.currency ?? page.currency,
+      analytics: searchAnalytics(page.apiKey, analytics),
+    });
+  } catch (error) {
+    options.initialVisitor?.cancel();
+    throw error;
+  }
+};

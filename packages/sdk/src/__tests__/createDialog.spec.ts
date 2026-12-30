@@ -137,3 +137,33 @@ it("retains the original checkout exception across client calls and merchant edi
     "sdk",
   );
 });
+
+it("refuses a Search controller from a conflicting key before attaching routing", async () => {
+  createDialog(key);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const rejected = createDialog({ apiKey: "other" });
+  await expect(
+    rejected.createSearchController({
+      language: "fr",
+      country: "FR",
+      analytics: { surface: "search_page" },
+      routing: true,
+    }),
+  ).rejects.toThrow("inactive");
+});
+
+it("cancels a pending direct link when its surface disappears during loading", async () => {
+  const client = createDialog(key);
+  const abort = new AbortController();
+  const cancel = vi.fn();
+  const pending = client.createSearchController({
+    language: "fr",
+    country: "FR",
+    analytics: { surface: "search_page" },
+    signal: abort.signal,
+    initialVisitor: { query: "coat", ready: new Promise(() => {}), cancel },
+  });
+  abort.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(cancel).toHaveBeenCalledOnce();
+});

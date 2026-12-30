@@ -60,7 +60,9 @@ export const reserveClientPage = (
   return reservePage(options);
 };
 
-export const startTracking = (page: Readonly<PageOptions>): DialogClient => {
+export const startTracking = (
+  page: Readonly<PageOptions>,
+): Pick<DialogClient, "consent" | "track"> => {
   init({
     apiKey: page.apiKey,
     apiUrl: config.monolithApiUrl,
