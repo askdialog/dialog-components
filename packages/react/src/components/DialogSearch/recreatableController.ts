@@ -4,8 +4,10 @@ import {
   type SearchSnapshot,
 } from "@askdialog/dialog-sdk";
 
+type Binding = SearchController & { start?(): void };
+
 export interface RecreatableController extends SearchController {
-  /** Undo `dispose`: the next call creates a new instance. */
+  /** Start the binding after mount or effect replay. */
   revive(): void;
 }
 
@@ -15,10 +17,10 @@ export interface RecreatableController extends SearchController {
  * and the subscribers (connectors, `useSyncExternalStore`) follow it.
  */
 export const createRecreatableController = (
-  create: () => SearchController,
+  create: () => Binding,
 ): RecreatableController => {
   const listeners = new Set<(snapshot: SearchSnapshot) => void>();
-  let current: SearchController | undefined;
+  let current: Binding | undefined;
   let disposed = false;
   // Kept after disposal, which leaves no instance to read.
   let lastSnapshot: SearchSnapshot | undefined;
@@ -30,7 +32,7 @@ export const createRecreatableController = (
     }
   };
 
-  const get = (): SearchController => {
+  const get = (): Binding => {
     if (current === undefined) {
       current = create();
       current.subscribe((snapshot) => {
@@ -65,7 +67,7 @@ export const createRecreatableController = (
     observeHit: (element, index) => run((c) => c.observeHit(element, index)),
     observeEmptyState: (element) => run((c) => c.observeEmptyState(element)),
     selectHit: (index, options) => !disposed && get().selectHit(index, options),
-    productUrl: (hit) => get().productUrl(hit),
+    productUrl: (hit) => (disposed ? undefined : get().productUrl(hit)),
     retry: () => run((c) => c.retry()),
     // Over the wrapper, so a draft follows recreation and does nothing once disposed.
     createDraft: () => createSearchDraft(controller),
@@ -76,6 +78,9 @@ export const createRecreatableController = (
     },
     revive() {
       disposed = false;
+      const binding = get();
+      // Strict Mode can tear down the first mount before it consumes the visitor.
+      if (binding.start !== undefined) queueMicrotask(() => binding.start?.());
     },
   };
 

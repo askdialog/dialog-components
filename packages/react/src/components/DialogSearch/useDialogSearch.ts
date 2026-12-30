@@ -1,5 +1,7 @@
+import type * as SDK from "@askdialog/dialog-sdk";
 import {
   createSearchController,
+  createSearchDraft,
   registerDialogInstallation,
   type Dialog,
   type SearchController,
@@ -8,13 +10,22 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
-import { searchControllerOptions } from "@askdialog/dialog-sdk/search";
+import { createSearchBinding } from "@askdialog/dialog-sdk/search";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRecreatableController } from "./recreatableController";
 
+// Older supported peers only export the Dialog constructor.
+type LightweightClient = typeof SDK extends {
+  createDialog(...args: never[]): infer Client;
+}
+  ? Client
+  : never;
+
+const defaultTheme: Theme = {};
+
 export interface UseDialogSearchOptions
   extends Omit<SearchControllerOptions, "apiKey" | "analytics"> {
-  client: Dialog;
+  client: Dialog | LightweightClient;
   /** UI surface used in search analytics. */
   surface?: SearchSurface;
 }
@@ -37,7 +48,10 @@ export const useDialogSearch = (
   optionsRef.current = options;
   const [controller] = useState(() =>
     createRecreatableController(() =>
-      createSearchController(searchControllerOptions(optionsRef.current)),
+      createSearchBinding(optionsRef.current, {
+        createSearchController,
+        createSearchDraft,
+      }),
     ),
   );
 
@@ -60,5 +74,7 @@ export const useDialogSearch = (
     controller.getSnapshot,
   );
 
-  return { controller, state, theme: options.client.theme };
+  const theme = "theme" in options.client ? options.client.theme : defaultTheme;
+
+  return { controller, state, theme };
 };

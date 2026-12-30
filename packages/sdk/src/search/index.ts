@@ -1,3 +1,4 @@
+export { createSearchBinding } from "./createSearchBinding";
 export { searchControllerOptions } from "./searchControllerOptions";
 export { createSearchController } from "./createSearchController";
 export {
@@ -80,7 +81,6 @@ export {
   type AiOverviewStatus,
 } from "./connectAiOverview";
 export type { AiOverviewTransport } from "./aiOverviewRequests";
-
 export {
   connectRefinementList,
   type RefinementListConnector,
