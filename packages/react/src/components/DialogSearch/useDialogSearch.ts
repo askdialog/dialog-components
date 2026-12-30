@@ -8,6 +8,7 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import { searchControllerOptions } from "@askdialog/dialog-sdk/search";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRecreatableController } from "./recreatableController";
 
@@ -28,32 +29,6 @@ export interface DialogSearch {
   theme: Theme;
 }
 
-const createController = ({
-  client,
-  surface = "search_page",
-  mode,
-  transport,
-  ...rest
-}: UseDialogSearchOptions): SearchController =>
-  createSearchController({
-    mode,
-    transport:
-      transport ??
-      (mode === "ai"
-        ? undefined
-        : (request, requestOptions) => client.search(request, requestOptions)),
-    // The controller loads the merchant's config at the first open or search.
-    apiKey: client.apiKey,
-    analytics: {
-      surface,
-      trackViewSearchResults: (params) => client.trackViewSearchResults(params),
-      trackSelectSearchResult: (params) =>
-        client.trackSelectSearchResult(params),
-      trackOpenedSearch: (params) => client.trackOpenedSearch(params),
-    },
-    ...rest,
-  });
-
 /** Options are fixed when the controller is created. */
 export const useDialogSearch = (
   options: UseDialogSearchOptions,
@@ -61,7 +36,9 @@ export const useDialogSearch = (
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const [controller] = useState(() =>
-    createRecreatableController(() => createController(optionsRef.current)),
+    createRecreatableController(() =>
+      createSearchController(searchControllerOptions(optionsRef.current)),
+    ),
   );
 
   useEffect(() => {

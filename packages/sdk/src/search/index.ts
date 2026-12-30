@@ -1,3 +1,4 @@
+export { searchControllerOptions } from "./searchControllerOptions";
 export { createSearchController } from "./createSearchController";
 export {
   prepareSearchVisitor,
@@ -165,7 +166,6 @@ export type {
   SearchFilterBlock,
 } from "../types/aiSearch";
 
-// Shared UI helpers: texts, display rules, highlight, price and theme.
 export {
   getSearchTexts,
   type SearchFilterField,
