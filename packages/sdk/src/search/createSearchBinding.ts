@@ -61,7 +61,7 @@ export const createSearchBinding = (
   let loading: AbortController | undefined;
   let disposed = false;
   let opened = false;
-  let submitted = false;
+  let pendingSearch: "auto" | "submit" | undefined;
   let closed = false;
   let edited = false;
 
@@ -81,9 +81,9 @@ export const createSearchBinding = (
       ready.setSearchState(snapshot.searchState);
       // A filter/page change already sent. Returning to the initial query sent nothing.
       if (change === "other") return;
-      if (change === "none") return ready.search();
+      if (change === "none" && pendingSearch === "auto") return ready.search();
     }
-    if (submitted) ready.search();
+    if (pendingSearch === "submit") ready.search();
   };
 
   const start = () => {
@@ -127,10 +127,8 @@ export const createSearchBinding = (
         updater,
         index,
       );
-      if (change !== "none") {
-        edited = true;
-        submitted = false;
-      }
+      edited = true;
+      if (change !== "none") pendingSearch = "auto";
       publish({ ...snapshot, searchState });
     },
     open() {
@@ -141,13 +139,14 @@ export const createSearchBinding = (
     search() {
       if (disposed) return;
       if (current !== undefined) return current.search();
-      submitted = true;
+      pendingSearch = "submit";
     },
     close() {
       if (disposed) return;
       if (current !== undefined) return current.close();
       closed = true;
-      opened = submitted = edited = false;
+      opened = edited = false;
+      pendingSearch = undefined;
       publish({
         ...snapshot,
         searchState: {

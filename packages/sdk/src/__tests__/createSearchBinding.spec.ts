@@ -132,3 +132,19 @@ it("does not submit twice when the latest page change already sends immediately"
   expect(transport).toHaveBeenCalledOnce();
   binding.dispose();
 });
+
+it("retains edits outside the products index without sending a products request", async () => {
+  const { binding, ready, load, transport } = setup("coat");
+  binding.start?.();
+  binding.setSearchState((state) => ({
+    ...state,
+    collections_fr_be: { query: "winter" },
+  }));
+  load.resolve(ready);
+  await load.promise;
+  expect(binding.getSnapshot().searchState.collections_fr_be.query).toBe(
+    "winter",
+  );
+  expect(transport).not.toHaveBeenCalled();
+  binding.dispose();
+});
