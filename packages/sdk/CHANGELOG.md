@@ -1,5 +1,16 @@
 # @askdialog/dialog-sdk
 
+## 3.26.0
+
+### Minor Changes
+
+- 1cc16f0: Use `createDialog({ apiKey }).mountProductBlock(target, options)` to show product questions on demand. Each block can be disposed independently. The shared assistant starts only when a shopper interacts.
+
+### Patch Changes
+
+- a1b7c03: Allow an explicit `loadAssistant()` call to retry a failed configuration on a compatible widget without remounting it.
+- cab1e8b: Keep page product attribution and updates isolated when an assistant with a different API key appears after the storefront client.
+
 ## 3.25.0
 
 ### Minor Changes
