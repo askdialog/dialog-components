@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import {
   SearchStatus,
+  type ClientSearchOptions,
   type Dialog,
+  type DialogClient,
+  type SearchController,
   type SearchResponse,
 } from "@askdialog/dialog-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h } from "vue";
+import { renderToString } from "vue/server-renderer";
 import {
   useDialogSearch,
   type DialogSearch,
@@ -182,6 +186,35 @@ describe("useDialogSearch", () => {
     });
     expect(search.state.value.results.status).toBe(SearchStatus.EMPTY);
     unmount();
+  });
+
+  it("loads lightweight Search only while mounted and cancels a pending load on unmount", async () => {
+    let loading: AbortSignal | undefined;
+    const client = {
+      createSearchController({ signal }: ClientSearchOptions) {
+        loading = signal;
+        return new Promise<SearchController>(() => {});
+      },
+    } as DialogClient;
+    const view = {
+      setup() {
+        const { state } = useDialogSearch({
+          client,
+          language: "fr",
+          country: "BE",
+        });
+        return () => h("span", state.value.results.status);
+      },
+    };
+
+    await renderToString(h(view));
+    expect(loading).toBeUndefined();
+
+    const app = createApp(view);
+    app.mount(document.createElement("div"));
+    expect(loading?.aborted).toBe(false);
+    app.unmount();
+    expect(loading?.aborted).toBe(true);
   });
 
   it("disposes the controller on unmount", async () => {
