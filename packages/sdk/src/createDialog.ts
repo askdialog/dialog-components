@@ -12,8 +12,18 @@ import {
   requestAssistant,
 } from "./services/assistantLoad";
 import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
+import {
+  mountClientBlock,
+  type ProductBlockHandle,
+  type ProductBlockOptions,
+} from "./services/productBlock";
 
-export type { LoadAssistantOptions, ClientSearchOptions };
+export type {
+  LoadAssistantOptions,
+  ClientSearchOptions,
+  ProductBlockHandle,
+  ProductBlockOptions,
+};
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -39,6 +49,11 @@ export interface CreateDialogOptions
 export interface DialogClient {
   /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
   loadAssistant(options?: LoadAssistantOptions): Promise<void>;
+  /** Replace the block on this target without changing the page product. */
+  mountProductBlock(
+    target: HTMLElement,
+    options: ProductBlockOptions,
+  ): ProductBlockHandle;
   /** Declare the page product on each navigation, even before the assistant loads. */
   setCurrentProduct(productId: string, variantId?: string): void;
   /** Call on navigation to a non-product page. */
@@ -75,6 +90,10 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
   const loadAssistant = (settings?: LoadAssistantOptions) =>
     requestAssistant(page, settings);
+  const mountProductBlock: DialogClient["mountProductBlock"] = (
+    target,
+    block,
+  ) => mountClientBlock(page, target, block);
   const createSearchController = (search: ClientSearchOptions) =>
     loadClientSearch(page, search);
   if (page === undefined) {
@@ -83,6 +102,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
       track: () => undefined,
       setCurrentProduct: () => undefined,
       clearCurrentProduct: () => undefined,
+      mountProductBlock,
       createSearchController,
       loadAssistant,
     };
@@ -93,9 +113,11 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
 
   return {
     ...client,
+    mountProductBlock,
     loadAssistant,
     createSearchController,
-    setCurrentProduct,
-    clearCurrentProduct,
+    setCurrentProduct: (productId, variantId) =>
+      setCurrentProduct(page.apiKey, productId, variantId),
+    clearCurrentProduct: () => clearCurrentProduct(page.apiKey),
   };
 };
