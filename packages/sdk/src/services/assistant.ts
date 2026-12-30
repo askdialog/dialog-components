@@ -1,7 +1,13 @@
 import { config } from "../config";
+import { assistantScriptFailed } from "./assistantLoad";
 import type { Dialog } from "../Dialog";
 import { EventsHandler } from "../EventsHandler";
-import { ASSISTANT_ROOT_ID, getAssistantRoot } from "./assistantRoot";
+import {
+  ASSISTANT_ROOT_ID,
+  getAssistantRoot,
+  isAssistantReady,
+  rememberRetry,
+} from "./assistantRoot";
 import { initialProduct, writeProduct } from "./pageProduct";
 import { resolveUserId } from "./resolveUserId";
 import type { DialogConstructor } from "../types/constructor";
@@ -74,17 +80,46 @@ export const writeAssistantLocale = (
   mountNode.dataset.locale = localeInfo.languageCode;
 };
 
-const injectAssistantScript = (ignoreOneTrustAutoBlock: boolean): void => {
+const injectAssistantScript = (
+  root: HTMLElement,
+  options: AssistantOptions,
+  attempt: number,
+): void => {
   const script = document.createElement("script");
-  if (ignoreOneTrustAutoBlock) {
+  if (options.ignoreOneTrustAutoBlock) {
     // OneTrust intercepts the src setter, so the exemption must already be present.
     script.setAttribute("data-ot-ignore", "");
   }
   script.defer = true;
   script.async = true;
   script.type = "module";
-  script.src = config.assistantUrl;
-  document.head.insertBefore(script, document.head.firstChild);
+  const failed = () => {
+    script.onerror = null;
+    script.remove();
+    if (isAssistantReady() || root.childNodes.length > 0) return;
+    root.remove();
+    rememberRetry(root, () => {
+      setTimeout(
+        () => injectAssistantScript(root, options, attempt + 1),
+        SCRIPT_DELAY_MS,
+      );
+    });
+    assistantScriptFailed();
+  };
+  script.onerror = failed;
+  script.onload = () => {
+    script.onerror = null;
+  };
+  try {
+    // Browsers remember failed module URLs for the lifetime of the page.
+    script.src =
+      attempt === 0
+        ? config.assistantUrl
+        : `${config.assistantUrl}?retry=${attempt}`;
+    document.head.insertBefore(script, document.head.firstChild);
+  } catch {
+    failed();
+  }
 };
 
 type AssistantOptions = Pick<
@@ -96,16 +131,16 @@ type AssistantOptions = Pick<
   ignoreOneTrustAutoBlock: boolean;
 };
 
-export const loadAssistant = ({
-  apiKey,
-  userId,
-  locale,
-  countryCode,
-  product,
-  disableAddToCart,
-  analyticsConsent,
-  ignoreOneTrustAutoBlock,
-}: AssistantOptions): void => {
+export const loadAssistant = (options: AssistantOptions): void => {
+  const {
+    apiKey,
+    userId,
+    locale,
+    countryCode,
+    product,
+    disableAddToCart,
+    analyticsConsent,
+  } = options;
   const localeInfo = getDetailedLocaleInfo(locale, countryCode);
   if (localeInfo === null) {
     console.error("Missing locale information");
@@ -127,8 +162,5 @@ export const loadAssistant = ({
   writeProduct(root, initialProduct(product));
   document.body.appendChild(root);
 
-  setTimeout(
-    () => injectAssistantScript(ignoreOneTrustAutoBlock),
-    SCRIPT_DELAY_MS,
-  );
+  setTimeout(() => injectAssistantScript(root, options, 0), SCRIPT_DELAY_MS);
 };

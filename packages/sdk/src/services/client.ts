@@ -32,7 +32,7 @@ const hasLegacyTracker = (): boolean => {
 const isKey = (key: unknown): key is string =>
   typeof key === "string" && key.trim() !== "";
 
-const conflictsWithInstallation = (apiKey: string): boolean => {
+export const conflictsWithInstallation = (apiKey: string): boolean => {
   const owners = [
     window.dialog?.instance?.apiKey,
     getAssistantRoot()?.dataset.apiKey,

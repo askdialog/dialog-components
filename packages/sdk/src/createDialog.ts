@@ -7,9 +7,13 @@ import {
 } from "./search/clientSearch";
 import type { SearchController } from "./search/types";
 import { reserveClientPage, startTracking } from "./services/client";
+import {
+  type LoadAssistantOptions,
+  requestAssistant,
+} from "./services/assistantLoad";
 import { clearCurrentProduct, setCurrentProduct } from "./services/pageProduct";
 
-export type { ClientSearchOptions };
+export type { LoadAssistantOptions, ClientSearchOptions };
 
 export type TrackingOwner = NonNullable<PageOptions["commerceSource"]>;
 
@@ -33,6 +37,8 @@ export interface CreateDialogOptions
 }
 
 export interface DialogClient {
+  /** Share the first assistant's options. Resolves on readiness, rejects on script failure or after 60s. */
+  loadAssistant(options?: LoadAssistantOptions): Promise<void>;
   /** Declare the page product on each navigation, even before the assistant loads. */
   setCurrentProduct(productId: string, variantId?: string): void;
   /** Call on navigation to a non-product page. */
@@ -67,6 +73,8 @@ const reserve = (options?: CreateDialogOptions) => {
 /** Start the shared tracker without mounting UI. A refused client stays inert. */
 export const createDialog = (options: CreateDialogOptions): DialogClient => {
   const page = reserve(options);
+  const loadAssistant = (settings?: LoadAssistantOptions) =>
+    requestAssistant(page, settings);
   const createSearchController = (search: ClientSearchOptions) =>
     loadClientSearch(page, search);
   if (page === undefined) {
@@ -76,6 +84,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
       setCurrentProduct: () => undefined,
       clearCurrentProduct: () => undefined,
       createSearchController,
+      loadAssistant,
     };
   }
 
@@ -84,6 +93,7 @@ export const createDialog = (options: CreateDialogOptions): DialogClient => {
 
   return {
     ...client,
+    loadAssistant,
     createSearchController,
     setCurrentProduct,
     clearCurrentProduct,

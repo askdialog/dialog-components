@@ -47,7 +47,7 @@ import {
   loadAssistant,
   writeAssistantLocale,
 } from "./services/assistant";
-import { getAssistantRoot } from "./services/assistantRoot";
+import { getAssistantRoot, retryAssistant } from "./services/assistantRoot";
 import { loadDialogConfig } from "./services/dialogConfig";
 import { loadSuggestions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
@@ -127,6 +127,7 @@ export class Dialog {
     }
     const product = validateProduct(options.product);
     if (context.needsMount) this._loadAssistant(product);
+    else retryAssistant();
 
     startDialogEventBridge(page.apiKey);
     announceSdkEvents();
