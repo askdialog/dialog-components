@@ -1,5 +1,17 @@
 # @askdialog/dialog-vue
 
+## 4.9.0
+
+### Minor Changes
+
+- e8bc2da: Use a lightweight `createDialog()` client with `DialogProductBlock` in React and Vue. Questions load independently and only a shopper interaction starts the assistant. Existing `Dialog` clients keep their component props and styling.
+- c225245: Use Search in Vue with `createDialog` without loading the assistant. Existing `Dialog` clients keep their theme and callbacks.
+
+### Patch Changes
+
+- 77dadc3: Respect consent at the time Search opens while a lightweight controller loads. Closing early cancels the request without erasing an eligible opening.
+- 881e77c: Use the same Search controller settings across JavaScript, React and Vue. React and Vue now use the client's market currency when Search does not specify its own.
+
 ## 4.8.1
 
 ### Patch Changes

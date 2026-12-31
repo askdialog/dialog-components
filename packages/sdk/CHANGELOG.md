@@ -1,5 +1,22 @@
 # @askdialog/dialog-sdk
 
+## 3.27.0
+
+### Minor Changes
+
+- 22474d4: Expose reserveStorefront and watchTrackerCommands from @askdialog/dialog-sdk/storefront so browser adapters can share page ownership, tracking and consent with the SDK without loading UI or requesting a separate tracker script.
+- 64b77c2: Support synchronous Search bindings for both the original Dialog constructor and lightweight clients, including input while Search loads.
+- e8bc2da: Use a lightweight `createDialog()` client with `DialogProductBlock` in React and Vue. Questions load independently and only a shopper interaction starts the assistant. Existing `Dialog` clients keep their component props and styling.
+- 881e77c: Use the same Search controller settings across JavaScript, React and Vue. React and Vue now use the client's market currency when Search does not specify its own.
+
+### Patch Changes
+
+- 26326c6: Leave page views and commerce to the Shopify pixel when a matching Dialog app embed has rendered before its script starts.
+- 77dadc3: Respect consent at the time Search opens while a lightweight controller loads. Closing early cancels the request without erasing an eligible opening.
+- d811443: Keep the Dialog constructor available when esbuild bundles a named import and removes unused SDK exports.
+- Updated dependencies [22474d4]
+  - @askdialog/tracker@0.7.0
+
 ## 3.26.0
 
 ### Minor Changes

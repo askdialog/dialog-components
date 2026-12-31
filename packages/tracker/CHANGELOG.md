@@ -1,5 +1,11 @@
 # @askdialog/tracker
 
+## 0.7.0
+
+### Minor Changes
+
+- 22474d4: Expose reserveStorefront and watchTrackerCommands from @askdialog/dialog-sdk/storefront so browser adapters can share page ownership, tracking and consent with the SDK without loading UI or requesting a separate tracker script.
+
 ## 0.6.2
 
 ### Patch Changes
