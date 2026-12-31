@@ -1,41 +1,41 @@
 <template>
-  <ThemeProvider :theme="props.client.theme">
-    <div
-      id="dialog-instant"
-      ref="componentRef"
-      class="dialog-block-container"
-      :dir="direction"
-    >
-      <DialogBlockHeader :title="assistantName" :description="description" />
-      <DialogBlockSuggestionsContainer
-        :client="props.client"
-        :questions="blockQuestions"
-        :recommendation-id="suggestionData?.recommendationId"
-        :is-loading="isFetchingSuggestions"
-        :product-id="props.productId"
-        :product-title="props.productTitle"
-        :selected-variant-id="props?.selectedVariantId"
-      />
-      <DialogInput
-        v-if="props.enableInput"
-        embedded
-        :client="props.client"
-        :placeholder="inputPlaceholder"
-        :product-id="props.productId"
-        :product-title="props.productTitle"
-        :selected-variant-id="props?.selectedVariantId"
-      />
-      <DialogAskSomethingElse
-        v-else
-        :client="props.client"
-        :questions="suggestionData?.questions"
-        :disabled="isFetchingSuggestions"
-        :product-id="props.productId"
-        :product-title="props.productTitle"
-        :selected-variant-id="props.selectedVariantId"
-      />
-    </div>
-  </ThemeProvider>
+  <div
+    v-if="client"
+    id="dialog-instant"
+    ref="componentRef"
+    :style="blockStyle(client.theme)"
+    class="dialog-block-container"
+    :dir="direction"
+  >
+    <DialogBlockHeader :title="assistantName" :description="description" />
+    <DialogBlockSuggestionsContainer
+      :client="client"
+      :questions="blockQuestions"
+      :recommendation-id="suggestionData?.recommendationId"
+      :is-loading="isFetchingSuggestions"
+      :product-id="props.productId"
+      :product-title="props.productTitle"
+      :selected-variant-id="props?.selectedVariantId"
+    />
+    <DialogInput
+      v-if="props.enableInput"
+      embedded
+      :client="client"
+      :placeholder="inputPlaceholder"
+      :product-id="props.productId"
+      :product-title="props.productTitle"
+      :selected-variant-id="props?.selectedVariantId"
+    />
+    <DialogAskSomethingElse
+      v-else
+      :client="client"
+      :questions="suggestionData?.questions"
+      :disabled="isFetchingSuggestions"
+      :product-id="props.productId"
+      :product-title="props.productTitle"
+      :selected-variant-id="props.selectedVariantId"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -46,7 +46,7 @@ import {
 import { useComponentView } from "../useComponentView";
 import {
   addAuditCapability,
-  Dialog,
+  type Dialog,
   registerDialogInstallation,
   resolveTextDirection,
   type Suggestion,
@@ -55,15 +55,26 @@ import DialogAskSomethingElse from "./DialogAskSomethingElse.vue";
 import DialogBlockHeader from "./DialogBlockHeader.vue";
 import DialogBlockSuggestionsContainer from "./DialogBlockSuggestionsContainer.vue";
 import DialogInput from "./DialogInput.vue";
-import ThemeProvider from "./ThemeProvider.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 
-// Shown when the route does not say how many questions the organization shows.
-const DEFAULT_SHOWN_COUNT = 2;
-const PANEL_QUESTIONS_LIMIT = 5;
+import {
+  blockStyle,
+  requestQuestions,
+  shownQuestions,
+} from "@askdialog/dialog-sdk/product-block";
+
+// Keep declarations consumable with SDK peers that predate createDialog.
+type BlockClient = Pick<
+  Dialog,
+  | "locale"
+  | "theme"
+  | "getSuggestions"
+  | "sendProductMessage"
+  | "openAssistantWithSuggestions"
+>;
 
 interface Props {
-  client: Dialog;
+  client: Dialog | { readonly productBlock: BlockClient | undefined };
   productId: string;
   productTitle: string;
   selectedVariantId?: string;
@@ -81,6 +92,7 @@ const componentRef = useComponentView(
   () => DialogEventComponent.ProductBlock,
 );
 onMounted(() => {
+  if (!client.value) return;
   registerDialogInstallation({
     method: "vue",
     version:
@@ -91,8 +103,10 @@ onMounted(() => {
   addAuditCapability("pdp-block");
 });
 const isFetchingSuggestions = ref(true);
-const suggestionData = ref<Suggestion | undefined>(undefined);
-const fetchSequence = ref(0);
+const suggestionData = shallowRef<Suggestion>();
+const client = computed(() =>
+  "getSuggestions" in props.client ? props.client : props.client.productBlock,
+);
 
 const assistantName = computed(() => {
   return isFetchingSuggestions.value ? "" : suggestionData.value?.assistantName;
@@ -100,49 +114,27 @@ const assistantName = computed(() => {
 const description = computed(() => {
   return isFetchingSuggestions.value ? "" : suggestionData.value?.description;
 });
-// The organization's count, never more than the questions received.
-const blockQuestions = computed(() =>
-  suggestionData.value?.questions?.slice(
-    0,
-    suggestionData.value.shownCount ?? DEFAULT_SHOWN_COUNT,
-  ),
-);
+const blockQuestions = computed(() => shownQuestions(suggestionData.value));
 const inputPlaceholder = computed(() => {
   return isFetchingSuggestions.value
     ? ""
     : suggestionData.value?.inputPlaceholder;
 });
 
-const direction = computed(() =>
-  resolveTextDirection(
-    props.client.getLocalizationInformations()?.languageCode,
-  ),
-);
-
-const handleFetchingSuggestions = async () => {
-  const sequence = ++fetchSequence.value;
-  isFetchingSuggestions.value = true;
-  suggestionData.value = undefined;
-  try {
-    const suggestion = await props.client.getSuggestions(props.productId, {
-      limit: PANEL_QUESTIONS_LIMIT,
-    });
-    if (sequence === fetchSequence.value) {
-      suggestionData.value = suggestion;
-    }
-  } catch (error) {
-    console.error("error", error);
-  } finally {
-    if (sequence === fetchSequence.value) {
-      isFetchingSuggestions.value = false;
-    }
-  }
-};
+const direction = computed(() => resolveTextDirection(client.value?.locale));
 
 watch(
-  () => [props.client, props.productId] as const,
-  () => {
-    void handleFetchingSuggestions();
+  [client, () => props.productId, () => client.value?.locale],
+  ([current, productId], _, onCleanup) => {
+    isFetchingSuggestions.value = true;
+    suggestionData.value = undefined;
+    if (!current) return;
+    onCleanup(
+      requestQuestions(current, productId, (data) => {
+        suggestionData.value = data;
+        isFetchingSuggestions.value = false;
+      }),
+    );
   },
   { immediate: true },
 );

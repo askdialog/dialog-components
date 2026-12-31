@@ -1,4 +1,4 @@
-// Checks built package entries for CommonJS consumers and classic scripts.
+// Checks built package entries for CommonJS, ESM bundles and classic scripts.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -71,6 +71,20 @@ for (const dir of PACKAGES) {
   }
   // Self-reference resolves the package's own exports map, its require condition included.
   const require = createRequire(join(process.cwd(), dir, 'package.json'));
+  if (manifest.name === '@askdialog/dialog-sdk') {
+    // Bundling the entire namespace masks a missing initializer under tree shaking.
+    const { outputFiles } = require('esbuild').buildSync({
+      stdin: {
+        resolveDir: join(process.cwd(), dir),
+        contents: 'import { Dialog } from "@askdialog/dialog-sdk"; globalThis.Dialog = Dialog;',
+      },
+      bundle: true,
+      write: false,
+    });
+    const context = {};
+    runInNewContext(outputFiles[0].text, context);
+    assert.equal(typeof context.Dialog, 'function', 'Dialog must survive a named import');
+  }
   for (const [subpath, value] of Object.entries(manifest.exports ?? {})) {
     if (typeof value === 'string' && !value.endsWith('.js') && !value.endsWith('.cjs')) {
       continue;

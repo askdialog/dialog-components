@@ -1,3 +1,5 @@
+export { createSearchBinding } from "./createSearchBinding";
+export { searchControllerOptions } from "./searchControllerOptions";
 export { createSearchController } from "./createSearchController";
 export {
   prepareSearchVisitor,
@@ -79,7 +81,6 @@ export {
   type AiOverviewStatus,
 } from "./connectAiOverview";
 export type { AiOverviewTransport } from "./aiOverviewRequests";
-
 export {
   connectRefinementList,
   type RefinementListConnector,
@@ -165,7 +166,6 @@ export type {
   SearchFilterBlock,
 } from "../types/aiSearch";
 
-// Shared UI helpers: texts, display rules, highlight, price and theme.
 export {
   getSearchTexts,
   type SearchFilterField,

@@ -1,6 +1,7 @@
 import { layerReader } from "./browser/dialogLayer.js";
 import { getTrackerInstance, getTrackerLayers } from "./browser/instance.js";
 
+export { watchTrackerCommands } from "./browser/commands.js";
 export { NATIVE_DELIVERED } from "./browser/instance.js";
 
 export const supportsDialogBridge = (): boolean =>

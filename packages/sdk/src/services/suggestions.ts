@@ -7,7 +7,7 @@ export const loadSuggestions = async (
   apiKey: string,
   locale: string,
   productId: string,
-  limit?: number,
+  { limit, signal }: { limit?: number; signal?: AbortSignal } = {},
 ): Promise<Suggestion> => {
   const pagePath =
     typeof window === "undefined" ? "/" : window.location.pathname;
@@ -19,6 +19,7 @@ export const loadSuggestions = async (
   const response = await fetchMonolith(
     apiKey,
     `${PRODUCT_QUESTIONS_PATH}?${query.toString()}`,
+    { signal },
   );
   const data = await response.json();
 

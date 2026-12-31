@@ -1,5 +1,7 @@
+import type * as SDK from "@askdialog/dialog-sdk";
 import {
   createSearchController,
+  createSearchDraft,
   registerDialogInstallation,
   type Dialog,
   type SearchController,
@@ -8,12 +10,22 @@ import {
   type SearchSurface,
   type Theme,
 } from "@askdialog/dialog-sdk";
+import { createSearchBinding } from "@askdialog/dialog-sdk/search";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRecreatableController } from "./recreatableController";
 
+// Older supported peers only export the Dialog constructor.
+type LightweightClient = typeof SDK extends {
+  createDialog(...args: never[]): infer Client;
+}
+  ? Client
+  : never;
+
+const defaultTheme: Theme = {};
+
 export interface UseDialogSearchOptions
   extends Omit<SearchControllerOptions, "apiKey" | "analytics"> {
-  client: Dialog;
+  client: Dialog | LightweightClient;
   /** UI surface used in search analytics. */
   surface?: SearchSurface;
 }
@@ -28,32 +40,6 @@ export interface DialogSearch {
   theme: Theme;
 }
 
-const createController = ({
-  client,
-  surface = "search_page",
-  mode,
-  transport,
-  ...rest
-}: UseDialogSearchOptions): SearchController =>
-  createSearchController({
-    mode,
-    transport:
-      transport ??
-      (mode === "ai"
-        ? undefined
-        : (request, requestOptions) => client.search(request, requestOptions)),
-    // The controller loads the merchant's config at the first open or search.
-    apiKey: client.apiKey,
-    analytics: {
-      surface,
-      trackViewSearchResults: (params) => client.trackViewSearchResults(params),
-      trackSelectSearchResult: (params) =>
-        client.trackSelectSearchResult(params),
-      trackOpenedSearch: (params) => client.trackOpenedSearch(params),
-    },
-    ...rest,
-  });
-
 /** Options are fixed when the controller is created. */
 export const useDialogSearch = (
   options: UseDialogSearchOptions,
@@ -61,7 +47,12 @@ export const useDialogSearch = (
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const [controller] = useState(() =>
-    createRecreatableController(() => createController(optionsRef.current)),
+    createRecreatableController(() =>
+      createSearchBinding(optionsRef.current, {
+        createSearchController,
+        createSearchDraft,
+      }),
+    ),
   );
 
   useEffect(() => {
@@ -83,5 +74,7 @@ export const useDialogSearch = (
     controller.getSnapshot,
   );
 
-  return { controller, state, theme: options.client.theme };
+  const theme = "theme" in options.client ? options.client.theme : defaultTheme;
+
+  return { controller, state, theme };
 };

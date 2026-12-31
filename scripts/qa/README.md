@@ -2,6 +2,8 @@
 
 This is a manual comparison for [the storefront SDK project](https://linear.app/dialog/issue/DEC-5923). It records current behavior, including gaps. Use the same browser and settings for the candidate. Keep every run, even if a grant misses its deadline.
 
+For mixed npm and CDN installations, see the [JavaScript compatibility replay](sdk-compatibility.md).
+
 ## Replay
 
 Run from a clean checkout with Node 22+, pnpm 10, Chrome and Playwright available to Node. Use a disposable directory for Playwright if needed. No package or CI dependency changes are required.
@@ -82,3 +84,19 @@ Compare the cumulative `dialogDataLayer` snapshots. `firstSelection` follows the
 The click and Dialog add were queued in `dialogDataLayer`. Neither reached the storefront collector or PostHog with the assistant held. The SDK sent the store add separately. Granting consent did not rerun Search. Refining and selecting after connector and controller disposal produced no further query or click during the 1.5 s observation window.
 
 A second client with the same key became `window.dialog.instance`. Its default font was Inter, while the first client retained Arial. Two roots and two module tags remained, with one observed module request. This measures attempted mounts and the exposed theme. It cannot establish how many panels would render or which font the real widget would apply.
+
+## SDK and GTM coexistence · DEC-6076
+
+After `pnpm install --frozen-lockfile`, run from the repository root.
+
+```sh
+pnpm --filter @askdialog/tracker build
+pnpm --filter @askdialog/dialog-sdk build
+node --test scripts/qa/gtm-coexistence.mjs scripts/qa/gtm-lifecycle.mjs
+```
+
+The replay loads two independently bundled copies of the tracker in one JSDOM window. It feeds the commands emitted by [the GTM template](https://github.com/askdialog/dialog-gtm-template/blob/main/template.tpl) in full mode (including `config`) and Tracking only. The concurrent case queues GTM commands before the SDK starts and lets the standalone script run afterward. These checks stop at the collector request and the SDK's PostHog callback. They do not execute `dialog.js`, mount the widget or verify downstream ingestion.
+
+- The first explicit page view owner wins. The two bundles share a tracker, visitor, session and window across navigation. Declaring commerce ownership before the first action keeps competing sends out of the consent queue. Each real add keeps its own ID.
+- With no commerce profile, both producers can still send the same add. An SDK profile declared after the GTM tag fires cannot retract an earlier send. If the chosen owner never reports a purchase, neither a page view nor a Dialog interaction supplies that fact. There is no automatic failover.
+- The unmarked legacy question click in this replay reaches the PostHog callback under its original name and the collector under the catalogue name. A legacy copy marked `catalogue_tracked: true` goes only to the PostHog callback. Refusal and withdrawal discard pending actions. Reattach the receiver after a fresh grant. Collector retries are driven by page hide and retain the original IDs.

@@ -162,3 +162,19 @@ it("does not wait for another script when a previous tracker already owns comman
   expect(receiver.native).toEqual([1, 2]);
   expect(receiver.posthog).toEqual([1, 2]);
 });
+
+it("opts into commands once even when the standalone script arrives later", async () => {
+  const consent = vi.fn();
+  const api = { consent };
+  Object.assign(window, { __dialogTracker: { api } });
+  layer.push(["consent", false]);
+  const { watchTrackerCommands } = await import("../registry.js");
+  expect(consent).not.toHaveBeenCalled();
+
+  expect(watchTrackerCommands()).toBe(true);
+  vi.resetModules();
+  await import("./scriptTag.js");
+  layer.push(["consent", true]);
+
+  expect(consent.mock.calls.map(([granted]) => granted)).toEqual([false, true]);
+});

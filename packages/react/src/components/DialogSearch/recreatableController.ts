@@ -4,22 +4,25 @@ import {
   type SearchSnapshot,
 } from "@askdialog/dialog-sdk";
 
+type Binding = SearchController & { start?(): void };
+
 export interface RecreatableController extends SearchController {
-  /** Undo `dispose`: the next call creates a new instance. */
+  /** Start the binding after mount or effect replay. */
   revive(): void;
 }
 
 /**
  * A controller whose identity survives StrictMode's effect replay: `dispose`
- * drops the current instance, `revive` lets the next call create a new one,
+ * drops a started instance, `revive` lets the next call create a new one,
  * and the subscribers (connectors, `useSyncExternalStore`) follow it.
  */
 export const createRecreatableController = (
-  create: () => SearchController,
+  create: () => Binding,
 ): RecreatableController => {
   const listeners = new Set<(snapshot: SearchSnapshot) => void>();
-  let current: SearchController | undefined;
+  let current: Binding | undefined;
   let disposed = false;
+  let awaitingStart = false;
   // Kept after disposal, which leaves no instance to read.
   let lastSnapshot: SearchSnapshot | undefined;
 
@@ -30,7 +33,7 @@ export const createRecreatableController = (
     }
   };
 
-  const get = (): SearchController => {
+  const get = (): Binding => {
     if (current === undefined) {
       current = create();
       current.subscribe((snapshot) => {
@@ -41,6 +44,11 @@ export const createRecreatableController = (
     }
 
     return current;
+  };
+
+  const release = (): void => {
+    current?.dispose();
+    current = undefined;
   };
 
   const controller: RecreatableController = {
@@ -65,17 +73,25 @@ export const createRecreatableController = (
     observeHit: (element, index) => run((c) => c.observeHit(element, index)),
     observeEmptyState: (element) => run((c) => c.observeEmptyState(element)),
     selectHit: (index, options) => !disposed && get().selectHit(index, options),
-    productUrl: (hit) => get().productUrl(hit),
+    productUrl: (hit) => (disposed ? undefined : get().productUrl(hit)),
     retry: () => run((c) => c.retry()),
     // Over the wrapper, so a draft follows recreation and does nothing once disposed.
     createDraft: () => createSearchDraft(controller),
     dispose() {
       disposed = true;
-      current?.dispose();
-      current = undefined;
+      if (!awaitingStart) release();
     },
     revive() {
       disposed = false;
+      const binding = get();
+      if (binding.start === undefined || awaitingStart) return;
+      // Strict Mode synchronously revives the same mount. Keep its opening until startup.
+      awaitingStart = true;
+      queueMicrotask(() => {
+        awaitingStart = false;
+        if (disposed) release();
+        else binding.start?.();
+      });
     },
   };
 
