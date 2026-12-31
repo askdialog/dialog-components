@@ -1,5 +1,11 @@
 # @askdialog/dialog-vue
 
+## 4.9.1
+
+### Patch Changes
+
+- 8a2ca3a: Track visible Vue Search results from the first query, including when a later query reuses the same product card.
+
 ## 4.9.0
 
 ### Minor Changes
