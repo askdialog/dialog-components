@@ -59,17 +59,17 @@ const props = withDefaults(defineProps<Props>(), {
   display: undefined,
 });
 
-const cardRef = ref<HTMLLIElement>();
+const cardRef = ref<HTMLLIElement | null>(null);
 
 // Reobserve each response even when the framework reuses the DOM node.
 watch(
-  () => props.hit,
-  () => {
-    if (cardRef.value !== undefined) {
-      props.controller.observeHit(cardRef.value, props.index);
+  [cardRef, () => props.hit],
+  ([card]) => {
+    if (card !== null) {
+      props.controller.observeHit(card, props.index);
     }
   },
-  { immediate: true, flush: "post" },
+  { flush: "post" },
 );
 
 const display = computed(
