@@ -3,11 +3,16 @@ import { fetchMonolith } from "./monolithFetch";
 
 const PRODUCT_QUESTIONS_PATH = "/public/product-page-questions";
 
+export type SuggestionOptions = {
+  limit?: number;
+  signal?: AbortSignal;
+};
+
 export const loadSuggestions = async (
   apiKey: string,
   locale: string,
   productId: string,
-  { limit, signal }: { limit?: number; signal?: AbortSignal } = {},
+  { limit, signal }: SuggestionOptions = {},
 ): Promise<Suggestion> => {
   const pagePath =
     typeof window === "undefined" ? "/" : window.location.pathname;

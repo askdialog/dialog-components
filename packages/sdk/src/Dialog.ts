@@ -53,6 +53,7 @@ import {
 } from "./services/assistantRoot";
 import { loadDialogConfig } from "./services/dialogConfig";
 import { loadSuggestions } from "./services/suggestions";
+import type { SuggestionOptions } from "./services/suggestions";
 import { searchLexical } from "./services/search";
 import { SearchOptions, SearchRequest, SearchResponse } from "./types/search";
 import { AssistantEvent } from "./types/assistantEvent";
@@ -204,7 +205,7 @@ export class Dialog {
   /** `limit` (1 to 5) defaults to 2 server-side. */
   public async getSuggestions(
     productId: string,
-    options?: { limit?: number; signal?: AbortSignal },
+    options?: SuggestionOptions,
   ): Promise<Suggestion> {
     if (this._client === null) return inactiveRequest();
 
